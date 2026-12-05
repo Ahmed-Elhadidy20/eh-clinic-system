@@ -60,9 +60,14 @@ export class Doctors {
   ];
   protected acts = computed<RowAction<Doctor>[]>(() => this.auth.can('doctors.edit') ? [
     { label: 'تعديل', icon: '✏️', run: (x) => this.open({ ...x }) },
+      { label: 'حذف', icon: '🗑', kind: 'danger' as const, run: (x) => this.remove(x) },
     { label: 'إيقاف', icon: '⛔', kind: 'danger', show: (x) => x.active, run: (x) => this.setActive(x, false) },
     { label: 'تفعيل', icon: '✅', show: (x) => !x.active, run: (x) => this.setActive(x, true) },
   ] : []);
+  async remove(x: Doctor) {
+    if (!(await this.ui.confirm('حذف الطبيب ' + x.name + '؟ سيختفي من قوائم الحجز.', 'حذف', true))) return;
+    try { await this.d.doctors.remove(x.id); this.ui.toast('تم حذف الطبيب'); } catch (e) { this.ui.error(e); }
+  }
   open(f: Record<string, any>) { this.sc.set(JSON.parse(JSON.stringify(f['schedule'] ?? defaultSchedule()))); this.form.set(f); }
   setDay(i: number, k: 'on' | 'from' | 'to', v: any) { this.sc.update((s) => ({ ...s, [i]: { ...s[i], [k]: v } })); }
   async save(v: Record<string, any>) {

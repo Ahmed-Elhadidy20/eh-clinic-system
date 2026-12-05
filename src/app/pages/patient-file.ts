@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { Auth } from '../core/auth';
@@ -23,6 +23,7 @@ import { printRx } from './prescriptions';
           <div class="row" style="flex-wrap:wrap">
             @if (auth.can('medical.edit')) { <button class="btn primary" (click)="visit.set(true)">🩺 كشف جديد</button> }
             @if (auth.can('patients.edit')) { <button class="btn" (click)="edit.set({ ...p })">✏️ تعديل البيانات</button> }
+            @if (auth.can('patients.edit')) { <button class="btn danger" (click)="remove(p)">🗑 حذف المريض</button> }
             <button class="btn" (click)="printFile(p)">🖨️ طباعة الملف</button>
             <a class="btn" routerLink="/patients">← المرضى</a>
           </div>
@@ -82,6 +83,7 @@ export class PatientFile {
   protected d = inject(Data);
   protected auth = inject(Auth);
   private ui = inject(Ui);
+  private router = inject(Router);
   protected num = num; protected dateAr = dateAr; protected money = money;
   private id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
   protected p = computed(() => this.d.patients.get(this.id()));
@@ -135,6 +137,11 @@ export class PatientFile {
   printRxRow = (r: Rx) => printRx(r, this.d.meta.settings());
   async saveEdit(p: Patient, v: Record<string, any>) {
     try { await this.d.patients.update(p.id, v); this.edit.set(null); this.ui.toast('تم التحديث'); } catch (e) { this.ui.error(e); }
+  }
+  async remove(p: Patient) {
+    if (!(await this.ui.confirm('حذف ملف المريض ' + p.name + ' وكل ما يتبعه (زيارات، روشتات، فواتير، مواعيد)؟', 'حذف نهائي', true))) return;
+    try { await this.d.deletePatient(p.id); this.ui.toast('تم حذف ملف المريض'); this.router.navigate(['/patients']); }
+    catch (e) { this.ui.error(e); }
   }
   printFile(p: Patient) {
     const rows = this.visits().map((v) => `<tr><td>${dateAr(v.date)}</td><td>${esc(v.doctorName)}</td><td>${esc(v.complaint)}</td><td>${esc(v.diagnosis)}</td></tr>`).join('');
