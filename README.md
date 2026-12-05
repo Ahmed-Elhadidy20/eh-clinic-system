@@ -1,5 +1,7 @@
 # نظام إدارة العيادة | Clinic Management System
 
+**Live demo:** https://eh-clinic-system.pages.dev
+
 A complete, Arabic-first (RTL) clinic management system built with Angular 20 and Firebase (Firestore + Email/Password authentication). It runs entirely in the browser as a single-page app and keeps all data in Firestore, so several users can work on the same data at the same time.
 
 ---
