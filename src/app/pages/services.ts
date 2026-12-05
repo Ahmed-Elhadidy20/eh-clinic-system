@@ -12,7 +12,7 @@ import { Data, type Service } from '../data';
       <div class="page-head"><h2>الخدمات والأسعار</h2>
         @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="form.set({ active: true, price: 0 })">➕ خدمة جديدة</button> }
       </div>
-      <app-table [rows]="d.services.items()" [cols]="cols" [actions]="acts()" csv="services" />
+      <app-table [rows]="d.services.items()" [cols]="cols" [actions]="acts()" csv="services" [title]="'الخدمات'" />
     </div>
     @if (form(); as f) {
       <app-modal [title]="f['id'] ? 'تعديل خدمة' : 'خدمة جديدة'" width="440px" (closed)="form.set(null)">

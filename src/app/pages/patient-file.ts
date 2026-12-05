@@ -57,15 +57,15 @@ import { printRx } from './prescriptions';
             </div>
           } @empty { <div class="card empty">لا توجد زيارات مسجلة</div> }
         }
-        @case ('rx') { <div class="card"><app-table [rows]="rxs()" [cols]="rxCols" [actions]="[{ label: 'طباعة', icon: '🖨️', run: printRxRow }]" [searchable]="false" /></div> }
-        @case ('appts') { <div class="card"><app-table [rows]="appts()" [cols]="apCols" [searchable]="false" /></div> }
+        @case ('rx') { <div class="card"><app-table [rows]="rxs()" [cols]="rxCols" csv="patient-prescriptions" [title]="'روشتات المريض'" [actions]="[{ label: 'طباعة', icon: '🖨️', run: printRxRow }]" [searchable]="false" /></div> }
+        @case ('appts') { <div class="card"><app-table [rows]="appts()" [cols]="apCols" csv="patient-appointments" [title]="'مواعيد المريض'" [searchable]="false" /></div> }
         @case ('bill') {
           <div class="grid g-3">
             <div class="card stat"><div><div class="label">إجمالي الفواتير</div><div class="value">{{ money(billTotal()) }}</div></div></div>
             <div class="card stat"><div><div class="label">المدفوع</div><div class="value up">{{ money(billPaid()) }}</div></div></div>
             <div class="card stat"><div><div class="label">المتبقي على المريض</div><div class="value down">{{ money(billTotal() - billPaid()) }}</div></div></div>
           </div>
-          <div class="card"><app-table [rows]="invs()" [cols]="invCols" [searchable]="false" /></div>
+          <div class="card"><app-table [rows]="invs()" [cols]="invCols" csv="patient-invoices" [title]="'فواتير المريض'" [searchable]="false" /></div>
         }
       }
       @if (visit()) { <app-visit-modal [patient]="p" (closed)="visit.set(false)" /> }

@@ -28,7 +28,7 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
         </select>
         <span class="muted small">{{ num(rows().length) }} موعد</span>
       </div>
-      <app-table [rows]="rows()" [cols]="cols" [actions]="acts()" [searchable]="false" empty="لا مواعيد في هذا اليوم" />
+      <app-table [rows]="rows()" [cols]="cols" [actions]="acts()" csv="appointments" [title]="'المواعيد'" [searchable]="false" empty="لا مواعيد في هذا اليوم" />
     </div>
 
     @if (book(); as f) {

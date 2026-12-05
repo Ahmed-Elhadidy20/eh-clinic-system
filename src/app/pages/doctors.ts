@@ -12,7 +12,7 @@ import { DAYS, Data, defaultSchedule, type Doctor } from '../data';
       <div class="page-head"><h2>الأطباء وجداول العمل</h2>
         @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="open({ active: true, slotMin: 20, schedule: sched() })">➕ طبيب جديد</button> }
       </div>
-      <app-table [rows]="d.doctors.items()" [cols]="cols" [actions]="acts()" [searchable]="false" />
+      <app-table [rows]="d.doctors.items()" [cols]="cols" [actions]="acts()" csv="doctors" [title]="'الأطباء'" [searchable]="false" />
     </div>
     @if (form(); as f) {
       <app-modal [title]="f['id'] ? 'تعديل طبيب' : 'طبيب جديد'" width="760px" (closed)="form.set(null)">

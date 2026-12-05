@@ -32,8 +32,8 @@ const METHOD: Record<string, string> = { cash: 'نقداً', card: 'بطاقة',
           </select>
         }
       </div>
-      @if (tab() === 'i') { <app-table [rows]="invRows()" [cols]="cols" [actions]="acts()" csv="invoices" placeholder="بحث باسم المريض أو رقم الفاتورة…" [searchKeys]="key" /> }
-      @else { <app-table [rows]="payRows()" [cols]="pCols" csv="payments" placeholder="بحث…" /> }
+      @if (tab() === 'i') { <app-table [rows]="invRows()" [cols]="cols" [actions]="acts()" csv="invoices" [title]="'الفواتير'" placeholder="بحث باسم المريض أو رقم الفاتورة…" [searchKeys]="key" /> }
+      @else { <app-table [rows]="payRows()" [cols]="pCols" csv="payments" [title]="'المدفوعات'" placeholder="بحث…" /> }
     </div>
     @if (nw()) { <app-invoice-modal (closed)="nw.set(false)" /> }
     @if (pay(); as inv) {

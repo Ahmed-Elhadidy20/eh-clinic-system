@@ -26,10 +26,10 @@ interface Agg { name: string; count: number; amount: number }
       <div class="card"><h3>حالات المواعيد</h3><app-donut [labels]="stLabels()" [values]="stValues()" /></div>
     </div>
     <div class="grid g-2">
-      <div class="card"><h3>الإيراد حسب الطبيب</h3><app-table [rows]="byDoctor()" [cols]="cols" [searchable]="false" csv="by-doctor" /></div>
-      <div class="card"><h3>الإيراد حسب الخدمة</h3><app-table [rows]="byService()" [cols]="cols" [searchable]="false" csv="by-service" /></div>
+      <div class="card"><h3>الإيراد حسب الطبيب</h3><app-table [rows]="byDoctor()" [cols]="cols" [searchable]="false" csv="by-doctor" [title]="'الإيراد حسب الطبيب'" /></div>
+      <div class="card"><h3>الإيراد حسب الخدمة</h3><app-table [rows]="byService()" [cols]="cols" [searchable]="false" csv="by-service" [title]="'الإيراد حسب الخدمة'" /></div>
     </div>
-    <div class="card"><h3>الفواتير غير المسددة ({{ money(debt()) }})</h3><app-table [rows]="unpaid()" [cols]="debtCols" csv="debts" /></div>
+    <div class="card"><h3>الفواتير غير المسددة ({{ money(debt()) }})</h3><app-table [rows]="unpaid()" [cols]="debtCols" csv="debts" [title]="'الفواتير غير المسددة'" /></div>
   `,
 })
 export class Reports {
