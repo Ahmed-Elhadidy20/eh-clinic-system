@@ -29,7 +29,7 @@ A complete, Arabic-first (RTL) clinic management system built with Angular 20 an
 | `reception` (استقبال) | Patient registration, appointments, billing view and payment taking. |
 | `accountant` (محاسب) | Billing, payments, reports. |
 
-Permissions are stored per role in Firestore (`clinicsys_roles/{role}.perms`) and enforced twice: in the UI (menus, routes and buttons) and server-side by Firestore security rules.
+Permissions are stored per role in Firestore (`clinicsys_roles/{role}.perms`). The UI hides menus, routes and buttons the role cannot use, and `firestore.rules` in this repo enforces the same permission strings on the server **once it is published to the Firebase project** (Firestore -> Rules -> paste -> Publish). Until that file is published, the project's existing rules apply and the UI check is the only gate.
 
 ## Tech
 
@@ -70,7 +70,7 @@ Nothing in the code is tied to a specific project: change `firebase-config.ts`, 
 - `clinicsys_meta/settings` — clinic settings; `clinicsys_meta/counters` — document number sequences.
 - `clinicsys_patients`, `clinicsys_doctors`, `clinicsys_services`, `clinicsys_appointments`, `clinicsys_visits`, `clinicsys_prescriptions`, `clinicsys_invoices`, `clinicsys_payments`.
 
-Each read/write checks the permission string for that action, and partial updates (for example a doctor marking an appointment as done, or reception taking a payment) are limited to the fields that action needs.
+In `firestore.rules`, each read/write checks the permission string for that action, and partial updates (for example a doctor marking an appointment as done, or reception taking a payment) are limited to the fields that action needs.
 
 ## Deploy (Cloudflare Pages)
 

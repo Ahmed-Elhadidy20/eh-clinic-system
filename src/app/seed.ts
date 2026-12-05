@@ -1,0 +1,158 @@
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from './core/firebase';
+import { dayKey, round2 } from './core/fmt';
+import { Coll } from './core/store';
+import { Data, defaultSchedule, type RxItem } from './data';
+import { PREFIX } from './meta';
+
+/**
+ * Demo data for showing the clinic system to a client.
+ * Every record it writes carries `demo: true`, and "حذف البيانات التجريبية" removes exactly
+ * those records - nothing a real user entered is touched.
+ */
+const ago = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d;
+};
+const day = (days: number) => dayKey(ago(days));
+const at = (days: number, h = 10, m = 0) => {
+  const d = ago(days);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
+
+export const demoColls = (d: Data): Coll<any>[] => [
+  d.doctors, d.services, d.patients, d.appts, d.visits, d.rxs, d.invoices, d.payments,
+];
+
+export const demoCount = (d: Data) => d.patients.items().filter((p: any) => p.demo).length;
+
+export async function clearDemo(d: Data) {
+  let n = 0;
+  for (const c of demoColls(d)) {
+    for (const it of c.items() as any[]) {
+      if (it.demo) { await c.remove(it.id); n++; }
+    }
+  }
+  return n;
+}
+
+const SERVICES: [string, string, number][] = [
+  ['sv-1', 'كشف عام', 150],
+  ['sv-2', 'استشارة تخصصية', 250],
+  ['sv-3', 'متابعة', 100],
+  ['sv-4', 'تطعيم', 80],
+  ['sv-5', 'غيار جرح', 120],
+  ['sv-6', 'قياس ضغط وسكر', 40],
+];
+
+const DOCTORS: [string, string, string, string, number, string, number][] = [
+  ['dr-1', 'د. هالة منصور', 'باطنة عامة', '01001112233', 150, 'غرفة ١', 15],
+  ['dr-2', 'د. كريم عبد الله', 'أطفال', '01114445566', 200, 'غرفة ٢', 20],
+  ['dr-3', 'د. منى شعبان', 'جلدية', '01227778899', 250, 'غرفة ٣', 20],
+];
+
+const PATIENTS: [string, string, string, string, string, string, string, string, string, string][] = [
+  ['pt-1', 'أحمد سعيد محمد', 'ذكر', '1988-04-12', '01001234567', 'شارع أحمد ماهر، المنصورة', 'O+', 'لا يوجد', 'ضغط مرتفع', '28804120101234'],
+  ['pt-2', 'فاطمة علي حسن', 'أنثى', '1995-09-03', '01109876543', 'شارع الجيش، طنطا', 'A+', 'بنسلين', 'لا يوجد', '29509030102345'],
+  ['pt-3', 'يوسف إبراهيم', 'ذكر', '2016-01-20', '01223334455', 'المعادي، القاهرة', 'B+', 'لا يوجد', 'حساسية صدر', '31601200103456'],
+  ['pt-4', 'مريم محمود', 'أنثى', '1979-12-11', '01555667788', 'سيدي جابر، الإسكندرية', 'AB+', 'لا يوجد', 'سكر نوع ٢', '27912110104567'],
+  ['pt-5', 'خالد عبد الرحمن', 'ذكر', '2001-06-30', '01066778899', 'شبرا الخيمة، القليوبية', 'O-', 'لا يوجد', 'لا يوجد', '30106300105678'],
+  ['pt-6', 'سلمى طارق', 'أنثى', '1992-03-08', '01199887766', 'المنصورة، الدقهلية', 'A-', 'أسبرين', 'لا يوجد', '29203080106789'],
+];
+
+export async function seedDemo(d: Data, byName: string) {
+  const demo = true;
+  const put = (c: Coll<any>, id: string, rec: Record<string, unknown>) =>
+    c.set(id, { ...rec, demo, createdAt: at(30, 9), createdBy: 'demo-seed' });
+
+  for (const [id, name, price] of SERVICES) await put(d.services, id, { name, price, active: true });
+  for (const [id, name, specialty, phone, fee, room, slotMin] of DOCTORS) {
+    await put(d.doctors, id, { name, specialty, phone, fee, room, slotMin, active: true, schedule: defaultSchedule() });
+  }
+  for (let i = 0; i < PATIENTS.length; i++) {
+    const [id, name, gender, birth, phone, address, bloodType, allergies, chronic, nationalId] = PATIENTS[i];
+    await put(d.patients, id, {
+      fileNo: i + 1, name, nationalId, gender, birth, phone, phone2: '', address,
+      bloodType, allergies, chronic, notes: '', emergencyName: '', emergencyPhone: '',
+    });
+  }
+
+  const docName = (id: string) => DOCTORS.find((x) => x[0] === id)![1];
+  const patName = (id: string) => PATIENTS.find((x) => x[0] === id)![1];
+  const patPhone = (id: string) => PATIENTS.find((x) => x[0] === id)![4];
+
+  const appts: { id: string; pt: string; dr: string; days: number; time: string; status: 'booked' | 'arrived' | 'done'; type: string }[] = [
+    { id: 'ap-1', pt: 'pt-1', dr: 'dr-1', days: 1, time: '10:00', status: 'done', type: 'كشف' },
+    { id: 'ap-2', pt: 'pt-2', dr: 'dr-3', days: 1, time: '11:00', status: 'done', type: 'استشارة' },
+    { id: 'ap-3', pt: 'pt-3', dr: 'dr-2', days: 0, time: '10:30', status: 'arrived', type: 'كشف' },
+    { id: 'ap-4', pt: 'pt-4', dr: 'dr-1', days: 0, time: '12:00', status: 'booked', type: 'متابعة' },
+    { id: 'ap-5', pt: 'pt-5', dr: 'dr-2', days: 0, time: '13:00', status: 'booked', type: 'كشف' },
+    { id: 'ap-6', pt: 'pt-6', dr: 'dr-3', days: 2, time: '11:30', status: 'done', type: 'استشارة' },
+  ];
+  for (const a of appts) {
+    await put(d.appts, a.id, {
+      patientId: a.pt, patientName: patName(a.pt), patientPhone: patPhone(a.pt),
+      doctorId: a.dr, doctorName: docName(a.dr), date: day(a.days), time: a.time,
+      duration: DOCTORS.find((x) => x[0] === a.dr)![6], type: a.type, status: a.status,
+      notes: '', byName, visitId: a.status === 'done' ? 'vs-' + a.id : '',
+    });
+  }
+
+  const visits = [
+    {
+      id: 'vs-ap-1', appt: 'ap-1', pt: 'pt-1', dr: 'dr-1', days: 1,
+      complaint: 'صداع ودوخة من ثلاثة أيام', diagnosis: 'ارتفاع في ضغط الدم',
+      vitals: { bp: '150/95', pulse: 88, temp: 37.1, weight: 84, height: 172, sugar: 110 },
+      rx: [
+        { drug: 'كونكور ٥ مجم', dose: 'قرص', freq: 'مرة يومياً', duration: '٣٠ يوم', notes: 'صباحاً' },
+        { drug: 'باراسيتامول ٥٠٠ مجم', dose: 'قرص', freq: 'عند اللزوم', duration: '٥ أيام', notes: '' },
+      ] as RxItem[],
+    },
+    {
+      id: 'vs-ap-2', appt: 'ap-2', pt: 'pt-2', dr: 'dr-3', days: 1,
+      complaint: 'حكة واحمرار في الذراع', diagnosis: 'التهاب جلدي تحسسي',
+      vitals: { bp: '120/80', pulse: 76, temp: 36.8, weight: 61, height: 160, sugar: null },
+      rx: [
+        { drug: 'كريم موضعي مرطب', dose: 'طبقة رقيقة', freq: 'مرتين يومياً', duration: '١٠ أيام', notes: 'على المنطقة المصابة' },
+      ] as RxItem[],
+    },
+  ];
+
+  for (const v of visits) {
+    await put(d.visits, v.id, {
+      patientId: v.pt, doctorId: v.dr, doctorName: docName(v.dr), apptId: v.appt, date: day(v.days),
+      complaint: v.complaint, diagnosis: v.diagnosis, notes: '', followUp: day(v.days - 14), vitals: v.vitals,
+    });
+    await put(d.rxs, 'rx-' + v.id, {
+      no: v.id === 'vs-ap-1' ? 1 : 2, patientId: v.pt, patientName: patName(v.pt),
+      doctorId: v.dr, doctorName: docName(v.dr), visitId: v.id, date: day(v.days),
+      items: v.rx, notes: '',
+    });
+  }
+
+  const invoices = [
+    { id: 'inv-1', no: 1, pt: 'pt-1', dr: 'dr-1', days: 1, items: [{ name: 'كشف عام', qty: 1, price: 150 }, { name: 'قياس ضغط وسكر', qty: 1, price: 40 }], discount: 0, paid: 190 },
+    { id: 'inv-2', no: 2, pt: 'pt-2', dr: 'dr-3', days: 1, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }], discount: 25, paid: 100 },
+    { id: 'inv-3', no: 3, pt: 'pt-6', dr: 'dr-3', days: 2, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }, { name: 'متابعة', qty: 1, price: 100 }], discount: 0, paid: 350 },
+  ];
+  for (const inv of invoices) {
+    const subtotal = round2(inv.items.reduce((n, i) => n + i.qty * i.price, 0));
+    const total = round2(subtotal - inv.discount);
+    await put(d.invoices, inv.id, {
+      no: inv.no, date: day(inv.days), patientId: inv.pt, patientName: patName(inv.pt),
+      doctorId: inv.dr, doctorName: docName(inv.dr), apptId: 'ap-' + inv.no,
+      items: inv.items, subtotal, discount: inv.discount, total, paid: inv.paid, note: '',
+    });
+    if (inv.paid > 0) {
+      await put(d.payments, 'pay-' + inv.id, {
+        invoiceId: inv.id, invoiceNo: inv.no, patientId: inv.pt, patientName: patName(inv.pt),
+        amount: inv.paid, method: 'cash', date: day(inv.days), at: at(inv.days, 12), byName,
+      });
+    }
+  }
+
+  await setDoc(doc(db, PREFIX + '_meta', 'counters'), { patient: 6, rx: 2, invoice: 3 }, { merge: true });
+  return PATIENTS.length;
+}
