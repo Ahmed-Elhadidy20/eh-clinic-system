@@ -1,0 +1,36 @@
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Auth } from '../core/auth';
+import { dayKey, money, num, sumBy, timeAr } from '../core/fmt';
+import { APPT_STATUS, Data } from '../data';
+
+@Component({
+  selector: 'app-home',
+  imports: [RouterLink],
+  template: `
+    <div class="card"><h3>👋 أهلاً {{ auth.profile()?.name }}</h3><div class="muted small">{{ d.meta.get('clinicName') }}</div></div>
+    <div class="grid g-4">
+      @if (auth.can('appointments.view')) {
+        <div class="card stat"><div class="icon">📅</div><div><div class="label">مواعيد اليوم</div><div class="value">{{ num(today().length) }}</div></div></div>
+        <div class="card stat"><div class="icon">🙋</div><div><div class="label">في الانتظار</div><div class="value">{{ num(waiting()) }}</div></div></div>
+      }
+      @if (auth.can('patients.view')) { <div class="card stat"><div class="icon">🧑‍⚕️</div><div><div class="label">إجمالي المرضى</div><div class="value">{{ num(d.patients.items().length) }}</div></div></div> }
+      @if (auth.can('billing.view')) { <div class="card stat"><div class="icon">💰</div><div><div class="label">تحصيل اليوم</div><div class="value up">{{ money(collected()) }}</div></div></div> }
+    </div>
+    @if (auth.can('appointments.view')) {
+      <div class="card"><h3>مواعيد اليوم <a routerLink="/appointments" class="link small">كل المواعيد</a></h3>
+        @for (a of today(); track a.id) {
+          <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><b style="width:70px">{{ timeAr(a.time) }}</b><span class="sp">{{ a.patientName }} <span class="muted small">· د. {{ a.doctorName }}</span></span><span class="badge b-{{ st[a.status].k }}">{{ st[a.status].t }}</span></div>
+        } @empty { <div class="empty">لا مواعيد اليوم</div> }
+      </div>
+    }
+  `,
+})
+export class Home {
+  protected d = inject(Data);
+  protected auth = inject(Auth);
+  protected num = num; protected money = money; protected timeAr = timeAr; protected st = APPT_STATUS;
+  protected today = computed(() => this.d.appts.items().filter((a) => a.date === dayKey() && a.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time)));
+  protected waiting = computed(() => this.today().filter((a) => a.status === 'arrived').length);
+  protected collected = computed(() => sumBy(this.d.payments.items().filter((p) => p.date === dayKey()), (p) => p.amount));
+}
