@@ -61,14 +61,27 @@ export class Data {
    * الحسابات غير المقيَّدة (المدير والاستقبال والمحاسب) بلا أي قيد.
    */
   private patientScope(): Where[] | null {
-    if (!this.scoped()) return [];
-    const id = this.scopeDoctorId();
+    if (!this.scopedNow()) return [];
+    const id = this.doctorIdNow();
     return id ? [{ field: 'doctorIds', op: 'array-contains', value: id }] : null;
   }
   private doctorScope(): Where[] | null {
-    if (!this.scoped()) return [];
-    const id = this.scopeDoctorId();
+    if (!this.scopedNow()) return [];
+    const id = this.doctorIdNow();
     return id ? [{ field: 'doctorId', op: '==', value: id }] : null;
+  }
+  /**
+   * نفس منطق scoped/scopeDoctorId لكن كدوال عادية، لأن حقول الكولكشنز تُنشأ قبل
+   * حقول computed في نفس الكلاس، فنداء computed من مشيد Coll يفشل.
+   */
+  private scopedNow(): boolean {
+    const p = this.auth.profile();
+    return !!p && !this.auth.isAdmin && (!!p.doctorId || p.role === 'doctor');
+  }
+  private doctorIdNow(): string {
+    const p = this.auth.profile();
+    if (!p || !this.scopedNow()) return '';
+    return p.doctorId || this.doctors.items().find((d) => d.uid === p.uid)?.id || '';
   }
 
   private me() { const p = this.auth.profile()!; return { id: p.uid, name: p.name }; }
@@ -78,10 +91,7 @@ export class Data {
    * الحساب مقيَّد عندما يكون دوره «طبيب» أو عندما يحمل doctorId على بروفايله.
    * المدير (ومالك النظام) غير مقيَّد ويرى كل شيء.
    */
-  readonly scoped = computed(() => {
-    const p = this.auth.profile();
-    return !!p && !this.auth.isAdmin && (!!p.doctorId || p.role === 'doctor');
-  });
+  readonly scoped = computed(() => this.scopedNow());
   /**
    * سجل الطبيب المرتبط بالحساب: من الحقل doctorId على البروفايل أولاً،
    * ثم من doctors.uid (ربط قديم سابق لنشر القواعد المشددة).
@@ -93,10 +103,7 @@ export class Data {
     return linked ?? this.doctors.items().find((d) => d.uid === p.uid);
   });
   /** معرّف الطبيب الذي تُقيَّد به الشاشات، أو '' لمن لا يُقيَّد (المدير أو حساب غير مرتبط بطبيب). */
-  readonly scopeDoctorId = computed(() => {
-    if (!this.scoped()) return '';
-    return this.auth.profile()?.doctorId || this.myDoctor()?.id || '';
-  });
+  readonly scopeDoctorId = computed(() => this.doctorIdNow());
   /** كل معرّفات الطبيب المقبولة في السجلات: معرّف سجله، ومعرّف حساب الدخول (سجلات قديمة كُتبت قبل الربط). */
   readonly scopeDoctorIds = computed<Set<string>>(() => { const m = this.myDoctor(); return new Set(m ? [m.id, ...(m.uid ? [m.uid] : [])] : []); });
   /** مرضى الطبيب الحالي: كل من له معه موعد أو زيارة. */
