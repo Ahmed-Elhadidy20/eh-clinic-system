@@ -51,8 +51,8 @@ export class Doctors {
   protected sc = signal<Record<string, { on: boolean; from: string; to: string }>>(defaultSchedule());
   protected busy = signal(false);
   private users = new Coll<Profile & { id: string }>('clinicsys_users', 'users.view');
-  protected userOptions = computed(() => this.users.items().filter((u) => u.role === 'doctor').map((u) => ({ v: u.uid, l: u.name + (u.username ? ' — ' + u.username : '') })));
-  protected userName(uid?: string) { return uid ? (this.users.items().find((u) => u.uid === uid)?.name ?? 'مرتبط') : '—'; }
+  protected userOptions = computed(() => this.users.items().filter((u) => u.role === 'doctor').map((u) => ({ v: u.id, l: u.name + (u.username ? ' — ' + u.username : '') })));
+  protected userName(uid?: string) { return uid ? (this.users.items().find((u) => u.id === uid)?.name ?? 'مرتبط') : '—'; }
   protected sched = () => defaultSchedule();
   protected cols: Col<Doctor>[] = [
     { label: 'الطبيب', val: (x) => docName(x.name) },
