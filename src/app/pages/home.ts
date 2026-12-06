@@ -17,7 +17,7 @@ import { Ui } from '../core/ui';
         <div class="card stat"><div class="icon"><i class="ic ic-calendar"></i></div><div><div class="label">مواعيد اليوم</div><div class="value">{{ num(today().length) }}</div></div></div>
         <div class="card stat"><div class="icon"><i class="ic ic-user-check"></i></div><div><div class="label">في الانتظار</div><div class="value">{{ num(waiting()) }}</div></div></div>
       }
-      @if (auth.can('patients.view')) { <div class="card stat"><div class="icon"><i class="ic ic-stethoscope"></i></div><div><div class="label">إجمالي المرضى</div><div class="value">{{ num(d.patients.items().length) }}</div></div></div> }
+      @if (auth.can('patients.view')) { <div class="card stat"><div class="icon"><i class="ic ic-stethoscope"></i></div><div><div class="label">{{ d.scopeDoctorId() ? 'مرضاي' : 'إجمالي المرضى' }}</div><div class="value">{{ num(patientCount()) }}</div></div></div> }
       @if (auth.can('billing.view')) { <div class="card stat"><div class="icon"><i class="ic ic-money"></i></div><div><div class="label">تحصيل اليوم</div><div class="value up">{{ money(collected()) }}</div></div></div> }
     </div>
     @if (auth.can('appointments.view')) {
@@ -34,8 +34,9 @@ export class Home {
   protected d = inject(Data);
   protected auth = inject(Auth);
   protected num = num; protected money = money; protected timeAr = timeAr; protected st = APPT_STATUS;
-  protected today = computed(() => this.d.appts.items().filter((a) => a.date === dayKey() && a.status !== 'cancelled').sort((a, b) => a.time.localeCompare(b.time)));
+  protected today = computed(() => this.d.appts.items().filter((a) => a.date === dayKey() && a.status !== 'cancelled' && (!this.d.scopeDoctorId() || a.doctorId === this.d.scopeDoctorId())).sort((a, b) => a.time.localeCompare(b.time)));
   protected waiting = computed(() => this.today().filter((a) => a.status === 'arrived').length);
+  protected patientCount = computed(() => (this.d.scopeDoctorId() ? this.d.myPatientIds().size : this.d.patients.items().length));
   protected total = computed(() => demoTotal(this.d));
   protected busy = signal(false);
   protected prog = signal<{ done: number; total: number } | null>(null);

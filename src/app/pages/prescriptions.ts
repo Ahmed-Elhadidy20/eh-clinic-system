@@ -23,7 +23,7 @@ export function printRx(r: Rx, set: Record<string, any>) {
 })
 export class Prescriptions {
   private d = inject(Data);
-  protected rows = computed(() => [...this.d.rxs.items()].sort((a, b) => b.no - a.no));
+  protected rows = computed(() => this.d.rxs.items().filter((r) => !this.d.scopeDoctorId() || r.doctorId === this.d.scopeDoctorId()).sort((a, b) => b.no - a.no));
   protected key = (r: Rx) => `${r.patientName} ${r.doctorName} ${r.items.map((i) => i.drug).join(' ')}`;
   protected cols: Col<Rx>[] = [
     { label: 'رقم', val: (r) => num(r.no), raw: (r) => r.no }, { label: 'التاريخ', val: (r) => dateAr(r.date), raw: (r) => r.date },

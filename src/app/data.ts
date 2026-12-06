@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { doc, increment, writeBatch } from 'firebase/firestore';
 import { Auth } from './core/auth';
 import { db } from './core/firebase';
@@ -55,6 +55,27 @@ export class Data {
 
   private me() { const p = this.auth.profile()!; return { id: p.uid, name: p.name }; }
   private ref(c: string, id: string) { return doc(db, 'clinicsys_' + c, id); }
+
+  /**
+   * سجل الطبيب المرتبط بحساب المستخدم الحالي (doctor.uid === uid المستخدم).
+   * المدير لا يُقيَّد بأي طبيب، فيرى كل شيء كما كان.
+   */
+  readonly myDoctor = computed<Doctor | undefined>(() => {
+    const p = this.auth.profile();
+    if (!p || this.auth.isAdmin) return undefined;
+    return this.doctors.items().find((d) => d.uid === p.uid);
+  });
+  /** معرّف الطبيب الذي تُقيَّد به الشاشات، أو '' لمن لا يُقيَّد (المدير أو حساب غير مرتبط بطبيب). */
+  readonly scopeDoctorId = computed(() => this.myDoctor()?.id ?? '');
+  /** مرضى الطبيب الحالي: كل من له معه موعد أو زيارة. */
+  readonly myPatientIds = computed<Set<string>>(() => {
+    const id = this.scopeDoctorId();
+    const s = new Set<string>();
+    if (!id) return s;
+    for (const a of this.appts.items()) if (a.doctorId === id) s.add(a.patientId);
+    for (const v of this.visits.items()) if (v.doctorId === id) s.add(v.patientId);
+    return s;
+  });
 
   /** Times (HH:MM) still free for a doctor on a date, based on the weekly schedule and existing bookings. */
   freeSlots(doctorId: string, date: string, ignoreApptId = ''): string[] {

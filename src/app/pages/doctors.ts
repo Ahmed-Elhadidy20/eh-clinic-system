@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Auth } from '../core/auth';
+import { Auth, type Profile } from '../core/auth';
+import { Coll } from '../core/store';
 import { docName, money, num, timeAr } from '../core/fmt';
 import { AppForm, AppTable, Modal, Ui, type Col, type RowAction } from '../core/ui';
 import { DAYS, Data, defaultSchedule, type Doctor } from '../data';
@@ -22,7 +23,8 @@ import { DAYS, Data, defaultSchedule, type Doctor } from '../data';
           { key: 'phone', label: 'الهاتف', type: 'tel' },
           { key: 'room', label: 'الغرفة / العيادة' },
           { key: 'fee', label: 'سعر الكشف', type: 'number', required: true, min: 0 },
-          { key: 'slotMin', label: 'مدة الموعد (دقيقة)', type: 'number', required: true, min: 5, max: 120 }
+          { key: 'slotMin', label: 'مدة الموعد (دقيقة)', type: 'number', required: true, min: 5, max: 120 },
+          { key: 'uid', label: 'حساب الدخول (اختياري)', type: 'select', full: true, hint: 'اربط حساب الطبيب بحساب دخوله ليشاهد مواعيده ومرضاه فقط.', options: userOptions() }
         ]" [value]="f" [busy]="busy()" (save)="save($event)" (cancel)="form.set(null)">
         </app-form>
         <h3 style="margin:16px 0 8px">جدول العمل الأسبوعي</h3>
@@ -48,6 +50,9 @@ export class Doctors {
   protected form = signal<Record<string, any> | null>(null);
   protected sc = signal<Record<string, { on: boolean; from: string; to: string }>>(defaultSchedule());
   protected busy = signal(false);
+  private users = new Coll<Profile & { id: string }>('clinicsys_users', 'users.view');
+  protected userOptions = computed(() => this.users.items().filter((u) => u.role === 'doctor').map((u) => ({ v: u.uid, l: u.name + (u.username ? ' — ' + u.username : '') })));
+  protected userName(uid?: string) { return uid ? (this.users.items().find((u) => u.uid === uid)?.name ?? 'مرتبط') : '—'; }
   protected sched = () => defaultSchedule();
   protected cols: Col<Doctor>[] = [
     { label: 'الطبيب', val: (x) => docName(x.name) },
@@ -63,6 +68,7 @@ export class Doctors {
         return 'متفاوت حسب اليوم';
       } },
     { label: 'الحالة', badge: (x) => (x.active ? { t: 'يعمل', k: 'success' } : { t: 'موقوف', k: 'muted' }) },
+    { label: 'حساب الدخول', val: (x) => this.userName(x.uid) },
   ];
   protected acts = computed<RowAction<Doctor>[]>(() => this.auth.can('doctors.edit') ? [
     { label: 'تعديل', icon: '✏', run: (x) => this.open({ ...x }) },

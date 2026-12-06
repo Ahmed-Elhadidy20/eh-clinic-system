@@ -14,7 +14,7 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
   template: `
     <div class="card">
       <div class="page-head"><h2>المواعيد</h2>
-        @if (auth.can('appointments.edit')) { <button class="btn primary" (click)="book.set({ date: date(), type: 'كشف', doctorId: docFilter() })"><i class="ic ic-plus"></i> حجز موعد</button> }
+        @if (auth.can('appointments.edit')) { <button class="btn primary" (click)="book.set({ date: date(), type: 'كشف', doctorId: docFilter() || d.scopeDoctorId() })"><i class="ic ic-plus"></i> حجز موعد</button> }
       </div>
       <div class="toolbar" style="margin:12px 0">
         <button class="btn sm" (click)="shift(-1)"><i class="ic ic-arrow-right"></i></button>
@@ -24,7 +24,7 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
         <span class="chip">{{ weekday() }} · {{ dateAr(date()) }}</span>
         <select class="select" style="width:210px" (change)="docFilter.set($any($event.target).value)">
           <option value="">كل الأطباء</option>
-          @for (x of d.doctors.items(); track x.id) { <option [value]="x.id" [selected]="docFilter() === x.id">{{ x.name }}</option> }
+          @for (x of doctorOptions(); track x.id) { <option [value]="x.id" [selected]="docFilter() === x.id">{{ x.name }}</option> }
         </select>
         <span class="muted small">{{ num(rows().length) }} موعد</span>
       </div>
@@ -67,7 +67,9 @@ export class Appointments {
   protected busy = signal(false);
   protected weekday = computed(() => weekdayAr(parseDay(this.date())));
   shift(n: number) { this.date.set(dayKey(addDays(parseDay(this.date()), n))); }
-  protected rows = computed(() => this.d.appts.items().filter((a) => a.date === this.date() && (!this.docFilter() || a.doctorId === this.docFilter())).sort((a, b) => a.time.localeCompare(b.time)));
+  protected rows = computed(() => this.d.appts.items().filter((a) => a.date === this.date() && (!this.docFilter() || a.doctorId === this.docFilter()) && (!this.d.scopeDoctorId() || a.doctorId === this.d.scopeDoctorId())).sort((a, b) => a.time.localeCompare(b.time)));
+  /** المدير يرى كل الأطباء؛ الطبيب المرتبط بحساب يرى نفسه فقط. */
+  protected doctorOptions = computed(() => { const s = this.d.scopeDoctorId(); return s ? this.d.doctors.items().filter((x) => x.id === s) : this.d.doctors.items(); });
   protected cols: Col<Appt>[] = [
     { label: 'الوقت', val: (a) => timeAr(a.time), raw: (a) => a.time },
     { label: 'المريض', val: (a) => a.patientName },
@@ -94,7 +96,7 @@ export class Appointments {
   protected slots = computed(() => { const f = this.book(); return f ? this.d.freeSlots(f['doctorId'], f['date']) : []; });
   protected fields = computed<Field[]>(() => [
     { key: 'patientId', label: 'المريض', type: 'select', required: true, full: true, options: this.d.patients.items().map((p) => ({ v: p.id, l: `${p.name} — ${p.phone}` })) },
-    { key: 'doctorId', label: 'الطبيب', type: 'select', required: true, options: this.d.doctors.items().filter((x) => x.active).map((x) => ({ v: x.id, l: x.name + ' — ' + x.specialty })) },
+    { key: 'doctorId', label: 'الطبيب', type: 'select', required: true, options: this.d.doctors.items().filter((x) => x.active && (!this.d.scopeDoctorId() || x.id === this.d.scopeDoctorId())).map((x) => ({ v: x.id, l: x.name + ' — ' + x.specialty })) },
     { key: 'date', label: 'التاريخ', type: 'date', required: true, validate: (v) => (v['date'] < dayKey() ? 'لا يمكن الحجز في تاريخ سابق' : null) },
     { key: 'time', label: 'الموعد المتاح', type: 'select', required: true, options: this.slots().map((t) => ({ v: t, l: timeAr(t) })) },
     { key: 'type', label: 'نوع الزيارة', type: 'select', required: true, options: TYPES },

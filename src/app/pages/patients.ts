@@ -13,7 +13,7 @@ export const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) 
   imports: [AppTable, AppForm, Modal],
   template: `
     <div class="card">
-      <div class="page-head"><h2>المرضى ({{ num(d.patients.items().length) }})</h2>
+      <div class="page-head"><h2>المرضى ({{ num(rows().length) }})</h2>
         @if (auth.can('patients.edit')) { <button class="btn primary" (click)="form.set({ gender: 'ذكر' })"><i class="ic ic-plus"></i> تسجيل مريض جديد</button> }
       </div>
       <app-table [rows]="rows()" [cols]="cols" csv="patients" [title]="'المرضى'" [clickable]="true" (rowClick)="open($event)" placeholder="بحث بالاسم أو الهاتف أو الرقم القومي أو رقم الملف…" [searchKeys]="key" />
@@ -33,7 +33,7 @@ export class Patients {
   protected num = num;
   protected form = signal<Record<string, any> | null>(null);
   protected busy = signal(false);
-  protected rows = computed(() => [...this.d.patients.items()].sort((a, b) => b.fileNo - a.fileNo));
+  protected rows = computed(() => { const ids = this.d.myPatientIds(); return [...this.d.patients.items()].filter((p) => !this.d.scopeDoctorId() || ids.has(p.id)).sort((a, b) => b.fileNo - a.fileNo); });
   protected key = (p: Patient) => `${p.name} ${p.phone} ${p.phone2} ${p.nationalId} ${p.fileNo}`;
   protected cols: Col<Patient>[] = [
     { label: 'ملف', val: (p) => num(p.fileNo), raw: (p) => p.fileNo },
