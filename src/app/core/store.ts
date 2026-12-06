@@ -1,10 +1,13 @@
 import { signal } from '@angular/core';
 import {
-  collection, deleteDoc, doc, getDocs, onSnapshot, query, setDoc, updateDoc, where, type Unsubscribe,
+  collection, deleteDoc, doc, getDocs, onSnapshot, query, setDoc, updateDoc, where, type QueryConstraint, type Unsubscribe,
 } from 'firebase/firestore';
 import { db, fbAuth } from './firebase';
 
 export interface Base { id: string; createdAt?: string; createdBy?: string; updatedAt?: string }
+
+/** A query constraint the signed-in account must apply. `null` from a scope means "may not query at all". */
+export type Where = { field: string; op: '==' | 'array-contains' | 'in'; value: string };
 
 /** Wait for a write but do not hang the screen when offline: queued writes sync later. */
 export function settle<T>(p: Promise<T>, ms = 6000): Promise<T | void> {
@@ -14,6 +17,8 @@ export function settle<T>(p: Promise<T>, ms = 6000): Promise<T | void> {
 /**
  * Realtime Firestore collection exposed as a signal. Starts only after sign-in and only when the
  * user holds the `perm` view permission (the security rules enforce the same check on the server).
+ * `scope` adds the query filters the security rules require for a doctor's account: the server
+ * denies a whole-collection read, so every query a doctor makes must carry the filter.
  */
 export class Coll<T extends Base> {
   static registry = new Set<Coll<any>>();
@@ -23,6 +28,8 @@ export class Coll<T extends Base> {
     Coll.ready = v;
     for (const c of Coll.registry) (v ? c.start() : c.stop());
   }
+  /** Restart every collection, e.g. after the signed-in account's doctor link changed. */
+  static restart() { for (const c of Coll.registry) { c.stop(); if (Coll.ready) c.start(); } }
 
   readonly items = signal<T[]>([]);
   readonly loaded = signal(false);
@@ -33,21 +40,39 @@ export class Coll<T extends Base> {
     readonly name: string,
     private perm: string,
     private since?: { field: string; days: number },
+    private scope?: () => Where[] | null,
   ) {
     Coll.registry.add(this);
     if (Coll.ready) this.start();
   }
 
+  /** Query constraints for the current account, or null when it may not query this collection. */
+  private constraints(): QueryConstraint[] | null {
+    const out: QueryConstraint[] = [];
+    if (this.scope) {
+      const w = this.scope();
+      if (w === null) return null;
+      for (const x of w) out.push(where(x.field, x.op as never, x.value));
+    }
+    if (this.since) {
+      const d = new Date(); d.setDate(d.getDate() - this.since.days);
+      out.push(where(this.since.field, '>=', d.toISOString().slice(0, 10)));
+    }
+    return out;
+  }
+
   start() {
     if (this.unsub) return;
     if (this.perm && !Coll.can(this.perm)) { this.loaded.set(true); return; }
-    let q = query(collection(db, this.name));
-    if (this.since) {
-      const d = new Date(); d.setDate(d.getDate() - this.since.days);
-      q = query(collection(db, this.name), where(this.since.field, '>=', d.toISOString().slice(0, 10)));
+    const c = this.constraints();
+    if (c === null) {
+      this.items.set([]);
+      this.error.set('هذا الحساب غير مرتبط بسجل طبيب، لذلك لا يمكن عرض هذه البيانات. اطلب من المدير ربط الحساب بطبيب.');
+      this.loaded.set(true);
+      return;
     }
     this.unsub = onSnapshot(
-      q,
+      query(collection(db, this.name), ...c),
       (snap) => {
         this.items.set(snap.docs.map((d) => ({ ...(d.data() as object), id: d.id }) as T));
         this.loaded.set(true);
@@ -78,7 +103,9 @@ export class Coll<T extends Base> {
   async remove(id: string) { await settle(deleteDoc(this.ref(id))); }
   /** كل مستندات المجموعة مع بياناتها، بغض النظر عن نافذة التاريخ المحمّلة في الشاشة. */
   async allDocs(): Promise<{ id: string; data: any }[]> {
-    const snap = await getDocs(query(collection(db, this.name)));
+    const c = this.constraints();
+    if (c === null) return [];
+    const snap = await getDocs(query(collection(db, this.name), ...c));
     return snap.docs.map((d) => ({ id: d.id, data: d.data() }));
   }
 }
