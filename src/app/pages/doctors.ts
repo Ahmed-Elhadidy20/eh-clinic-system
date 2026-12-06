@@ -13,7 +13,7 @@ import { DAYS, Data, defaultSchedule, type Doctor } from '../data';
       <div class="page-head"><h2>الأطباء وجداول العمل</h2>
         @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="open({ active: true, slotMin: 20, schedule: sched() })"><i class="ic ic-plus"></i> طبيب جديد</button> }
       </div>
-      <app-table [rows]="d.doctors.items()" [cols]="cols" [actions]="acts()" csv="doctors" [title]="'الأطباء'" [searchable]="false" />
+      <app-table [rows]="d.doctors.items()" [cols]="cols()" [actions]="acts()" csv="doctors" [title]="'الأطباء'" [searchable]="false" />
     </div>
     @if (form(); as f) {
       <app-modal [title]="f['id'] ? 'تعديل طبيب' : 'طبيب جديد'" width="760px" (closed)="form.set(null)">
@@ -54,7 +54,7 @@ export class Doctors {
   protected userOptions = computed(() => this.users.items().filter((u) => u.role === 'doctor').map((u) => ({ v: u.id, l: u.name + (u.username ? ' — ' + u.username : '') })));
   protected userName(uid?: string) { return uid ? (this.users.items().find((u) => u.id === uid)?.name ?? 'مرتبط') : '—'; }
   protected sched = () => defaultSchedule();
-  protected cols: Col<Doctor>[] = [
+  protected allCols: Col<Doctor>[] = [
     { label: 'الطبيب', val: (x) => docName(x.name) },
     { label: 'التخصص', val: (x) => x.specialty },
     { label: 'الغرفة', val: (x) => x.room || '—' },
@@ -70,6 +70,8 @@ export class Doctors {
     { label: 'الحالة', badge: (x) => (x.active ? { t: 'يعمل', k: 'success' } : { t: 'موقوف', k: 'muted' }) },
     { label: 'حساب الدخول', val: (x) => this.userName(x.uid) },
   ];
+  /** سعر الكشف وحساب الدخول للمدير فقط. */
+  protected cols = computed(() => (this.auth.isAdmin ? this.allCols : this.allCols.filter((c) => c.label !== 'سعر الكشف' && c.label !== 'حساب الدخول')));
   protected acts = computed<RowAction<Doctor>[]>(() => this.auth.can('doctors.edit') ? [
     { label: 'تعديل', icon: '✏', run: (x) => this.open({ ...x }) },
       { label: 'حذف', icon: '🗑', kind: 'danger' as const, run: (x) => this.remove(x) },

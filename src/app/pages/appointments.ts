@@ -17,11 +17,13 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
         @if (auth.can('appointments.edit')) { <button class="btn primary" (click)="book.set({ date: date(), type: 'كشف', doctorId: docFilter() || d.scopeDoctorId() })"><i class="ic ic-plus"></i> حجز موعد</button> }
       </div>
       <div class="toolbar" style="margin:12px 0">
-        <button class="btn sm" (click)="shift(-1)"><i class="ic ic-arrow-right"></i></button>
-        <input class="input" style="width:170px" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
-        <button class="btn sm" (click)="shift(1)"><i class="ic ic-arrow-left"></i></button>
-        <button class="btn sm" (click)="date.set(today)">اليوم</button>
-        <span class="chip">{{ weekday() }} · {{ dateAr(date()) }}</span>
+        <div class="toolbar-group">
+          <button class="btn sm" (click)="shift(-1)"><i class="ic ic-arrow-right"></i></button>
+          <input class="input" style="width:170px" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
+          <button class="btn sm" (click)="shift(1)"><i class="ic ic-arrow-left"></i></button>
+          <button class="btn sm" (click)="date.set(today)">اليوم</button>
+          <span class="chip">{{ weekday() }} · {{ dateAr(date()) }}</span>
+        </div>
         <select class="select" style="width:210px" (change)="docFilter.set($any($event.target).value)">
           <option value="">كل الأطباء</option>
           @for (x of doctorOptions(); track x.id) { <option [value]="x.id" [selected]="docFilter() === x.id">{{ x.name }}</option> }
