@@ -11,18 +11,7 @@ import { Ui } from '../core/ui';
   imports: [RouterLink],
   template: `
     <div class="card"><h3><i class="ic ic-user-check"></i> أهلاً {{ auth.profile()?.name }}</h3><div class="muted small">{{ d.meta.get('clinicName') }}</div></div>
-    @if (auth.isAdmin && total() > 0) {
-      <div class="card" style="border:1px solid var(--warn)">
-        <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center">
-          <i class="ic ic-flask" style="color:var(--warn);font-size:20px"></i>
-          <div class="sp"><b>النظام فيه بيانات تجريبية ({{ total() }} سجل)</b>
-            <div class="muted small">امسحها بضغطة واحدة قبل ما تسلّم النظام لعميل حقيقي. البيانات اللي أدخلتها بنفسك مش هتتأثر.</div>
-          </div>
-          <button class="btn danger" [disabled]="busy()" (click)="wipe()">{{ busy() ? 'جارٍ المسح…' : 'مسح البيانات التجريبية' }}</button>
-        </div>
-        @if (prog(); as p) { <div class="hint-box" style="margin-top:10px">جارٍ المسح… {{ p.done }} من {{ p.total }}</div> }
-      </div>
-    }
+
     <div class="grid g-4">
       @if (auth.can('appointments.view')) {
         <div class="card stat"><div class="icon"><i class="ic ic-calendar"></i></div><div><div class="label">مواعيد اليوم</div><div class="value">{{ num(today().length) }}</div></div></div>
