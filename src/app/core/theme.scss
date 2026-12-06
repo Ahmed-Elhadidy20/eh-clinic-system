@@ -185,7 +185,7 @@ tbody tr:hover { background: var(--brand-soft); }
   .stat .icon { width: 40px; height: 40px; font-size: 20px; }
   .stat .value { font-size: 17px; }
 }
-@media (max-width: 400px) {
+@media (max-width: 380px) {
   .topbar .tb-act .lbl { display: none; }
   .topbar .tb-act { padding: 6px 9px; }
 }
