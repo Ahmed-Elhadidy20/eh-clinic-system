@@ -36,7 +36,7 @@ export class VisitModal {
   closed = output();
   saved = output();
   private d = inject(Data);
-  private auth = inject(Auth);
+  protected auth = inject(Auth);
   private ui = inject(Ui);
   protected busy = signal(false);
   protected rx = signal<RxItem[]>([]);
@@ -60,7 +60,9 @@ export class VisitModal {
   async save(v: Record<string, any>) {
     const items = this.rx().filter((r) => r.drug.trim());
     if (this.rx().some((r) => !r.drug.trim() && (r.dose || r.freq))) return this.ui.toast('اكتب اسم الدواء في كل سطر', 'err');
-    const doc = this.doctor() ?? { id: this.auth.profile()?.uid ?? '', name: this.auth.profile()?.name ?? '' };
+    // سجل الطبيب هو المرجع: معرّف حساب الدخول ليس معرّف طبيب، والقواعد ترفض أي سجل مختوم به.
+    const doc = this.doctor() ?? this.d.myDoctor();
+    if (!doc) return this.ui.toast('حسابك غير مرتبط بسجل طبيب، فلا يمكن حفظ كشف باسمك. اطلب من المدير ربط الحساب.', 'err');
     this.busy.set(true);
     try {
       await this.d.saveVisit({
