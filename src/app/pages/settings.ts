@@ -83,8 +83,7 @@ export class Settings {
     this.busy.set(false);
   }
   async clear() {
-    const t = this.total();
-    if (!(await this.ui.confirm(`مسح ${t} سجل تجريبي مرة واحدة؟ (مرضى، مواعيد، روشتات، فواتير، أطباء وخدمات). لن تُمس أي بيانات أدخلتها بنفسك.`, 'مسح', true))) return;
+    if (!(await this.ui.confirm(`مسح كل السجلات التجريبية مرة واحدة؟ (مرضى، مواعيد، روشتات، فواتير، أطباء وخدمات). لن تُمس أي بيانات أدخلتها بنفسك.`, 'مسح', true))) return;
     this.busy.set(true);
     try {
       const r = await clearDemo(this.data, (done, total) => this.prog.set({ done, total }));
