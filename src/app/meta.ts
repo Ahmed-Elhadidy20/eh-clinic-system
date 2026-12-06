@@ -1,5 +1,6 @@
 /** System identity, navigation and permission catalogue. Core code imports these names. */
 export const PREFIX = 'clinicsys';
+export const USER_DOMAIN = 'users.' + PREFIX + '.app';
 export const APP_TITLE = 'نظام إدارة العيادة';
 export const APP_ICON = '🩺';
 export const ADMIN_EMAIL = 'elhaddidiahmed@gmail.com';
