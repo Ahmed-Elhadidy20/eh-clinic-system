@@ -46,9 +46,9 @@ export const NAV: { path: string; label: string; ico: string; perm?: string }[] 
 ];
 
 export const SETTINGS_DEFAULTS = {
-  clinicName: 'العيادة',
-  phone: '',
-  address: '',
+  clinicName: 'عيادة النور التخصصية',
+  phone: '01001234567',
+  address: 'شارع الجيش، المنصورة',
   slotMinutes: 20,
   invoiceFooter: 'نتمنى لكم دوام الصحة',
 };

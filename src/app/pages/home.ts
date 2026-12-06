@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../core/auth';
-import { dayKey, money, num, sumBy, timeAr } from '../core/fmt';
+import { dayKey, docName, money, num, sumBy, timeAr } from '../core/fmt';
 import { APPT_STATUS, Data } from '../data';
 
 @Component({
@@ -20,13 +20,14 @@ import { APPT_STATUS, Data } from '../data';
     @if (auth.can('appointments.view')) {
       <div class="card"><h3>مواعيد اليوم <a routerLink="/appointments" class="link small">كل المواعيد</a></h3>
         @for (a of today(); track a.id) {
-          <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><b style="width:70px">{{ timeAr(a.time) }}</b><span class="sp">{{ a.patientName }} <span class="muted small">· د. {{ a.doctorName }}</span></span><span class="badge b-{{ st[a.status].k }}">{{ st[a.status].t }}</span></div>
+          <div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)"><b style="width:70px">{{ timeAr(a.time) }}</b><span class="sp">{{ a.patientName }} <span class="muted small">· {{ docName(a.doctorName) }}</span></span><span class="badge b-{{ st[a.status].k }}">{{ st[a.status].t }}</span></div>
         } @empty { <div class="empty">لا مواعيد اليوم</div> }
       </div>
     }
   `,
 })
 export class Home {
+  protected docName = docName;
   protected d = inject(Data);
   protected auth = inject(Auth);
   protected num = num; protected money = money; protected timeAr = timeAr; protected st = APPT_STATUS;

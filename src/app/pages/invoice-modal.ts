@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Auth } from '../core/auth';
-import { money, round2, sumBy } from '../core/fmt';
+import { docName, money, round2, sumBy } from '../core/fmt';
 import { Modal, Ui } from '../core/ui';
 import { Data, type Doctor, type InvItem, type Patient } from '../data';
 
@@ -83,7 +83,7 @@ export class InvoiceModal {
   constructor() {
     queueMicrotask(() => {
       const doc = this.presetDoctor();
-      if (doc) { this.docId.set(doc.id); this.items.set([{ name: 'كشف - د. ' + doc.name, qty: 1, price: doc.fee }]); }
+      if (doc) { this.docId.set(doc.id); this.items.set([{ name: 'كشف - ' + docName(doc.name), qty: 1, price: doc.fee }]); }
     });
   }
   setDoc(id: string) { this.docId.set(id); }

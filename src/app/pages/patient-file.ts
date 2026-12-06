@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { Auth } from '../core/auth';
-import { ageFrom, dateAr, esc, money, num, sumBy } from '../core/fmt';
+import { ageFrom, dateAr, docName, esc, money, num, sumBy } from '../core/fmt';
 import { printDoc } from '../core/print';
 import { AppForm, AppTable, Modal, Ui, type Col, type Field } from '../core/ui';
 import { APPT_STATUS, Data, invStatus, type Patient, type Rx } from '../data';
@@ -50,7 +50,7 @@ import { printRx } from './prescriptions';
         @case ('visits') {
           @for (v of visits(); track v.id) {
             <div class="card">
-              <h3>{{ dateAr(v.date) }} · د. {{ v.doctorName }} @if (v.followUp) { <span class="badge b-info">متابعة {{ dateAr(v.followUp) }}</span> }</h3>
+              <h3>{{ dateAr(v.date) }} · {{ docName(v.doctorName) }} @if (v.followUp) { <span class="badge b-info">متابعة {{ dateAr(v.followUp) }}</span> }</h3>
               <dl class="kv"><dt>الشكوى</dt><dd>{{ v.complaint }}</dd><dt>التشخيص</dt><dd class="bold">{{ v.diagnosis }}</dd>
                 @if (v.notes) { <dt>الخطة</dt><dd>{{ v.notes }}</dd> }
                 <dt>العلامات الحيوية</dt><dd>{{ vitals(v) }}</dd></dl>
@@ -80,6 +80,7 @@ import { printRx } from './prescriptions';
   `,
 })
 export class PatientFile {
+  protected docName = docName;
   protected d = inject(Data);
   protected auth = inject(Auth);
   private ui = inject(Ui);

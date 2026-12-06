@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Auth } from '../core/auth';
-import { money, num, timeAr } from '../core/fmt';
+import { docName, money, num, timeAr } from '../core/fmt';
 import { AppForm, AppTable, Modal, Ui, type Col, type RowAction } from '../core/ui';
 import { DAYS, Data, defaultSchedule, type Doctor } from '../data';
 
@@ -50,7 +50,7 @@ export class Doctors {
   protected busy = signal(false);
   protected sched = () => defaultSchedule();
   protected cols: Col<Doctor>[] = [
-    { label: 'الطبيب', val: (x) => 'د. ' + x.name },
+    { label: 'الطبيب', val: (x) => docName(x.name) },
     { label: 'التخصص', val: (x) => x.specialty },
     { label: 'الغرفة', val: (x) => x.room || '—' },
     { label: 'سعر الكشف', val: (x) => money(x.fee), raw: (x) => x.fee },
