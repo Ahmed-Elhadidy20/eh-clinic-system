@@ -30,6 +30,7 @@ export const homeGuard: CanActivateFn = async () => {
       <div class="login-card">
         <div class="login-logo"><i [class]="icoClass(icon)"></i></div>
         <h1>{{ title }}</h1>
+        @if (auth.expired()) { <p class="notice warn">انتهت الجلسة تلقائياً بعد فترة عدم نشاط. سجّل الدخول مرة أخرى.</p> }
         @if (auth.state() === 'noprofile') { <p class="notice warn">هذا الحساب لا يملك صلاحية دخول للنظام. اطلب من المدير إضافتك كمستخدم.</p> }
         @if (auth.state() === 'inactive') { <p class="notice warn">تم إيقاف هذا الحساب. تواصل مع المدير.</p> }
         @if (auth.state() === 'noprofile' || auth.state() === 'inactive') {
