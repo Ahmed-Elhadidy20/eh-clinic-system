@@ -55,7 +55,13 @@ export class Doctors {
     { label: 'الغرفة', val: (x) => x.room || '—' },
     { label: 'سعر الكشف', val: (x) => money(x.fee), raw: (x) => x.fee },
     { label: 'أيام العمل', val: (x) => DAYS.filter((_, i) => x.schedule?.[i]?.on).map((n, _i) => n).join('، ') },
-    { label: 'الدوام', val: (x) => { const s = Object.values(x.schedule ?? {}).find((v) => v.on); return s ? `${timeAr(s.from)} - ${timeAr(s.to)}` : '—'; } },
+    { label: 'الدوام', val: (x) => {
+        const on = Object.values(x.schedule ?? {}).filter((v) => v.on) as { from: string; to: string }[];
+        if (!on.length) return '—';
+        const same = on.every((v) => v.from === on[0].from && v.to === on[0].to);
+        if (same) return `${timeAr(on[0].from)} - ${timeAr(on[0].to)}`;
+        return 'متفاوت حسب اليوم';
+      } },
     { label: 'الحالة', badge: (x) => (x.active ? { t: 'يعمل', k: 'success' } : { t: 'موقوف', k: 'muted' }) },
   ];
   protected acts = computed<RowAction<Doctor>[]>(() => this.auth.can('doctors.edit') ? [
