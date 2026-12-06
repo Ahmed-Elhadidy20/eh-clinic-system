@@ -90,6 +90,6 @@ export class Billing {
       <div class="row b" style="font-size:16px"><span>الإجمالي</span><span>${money(i.total)}</span></div>
       <div class="row"><span>المدفوع</span><b>${money(i.paid)}</b></div><div class="row"><span>المتبقي</span><b>${money(i.total - i.paid)}</b></div>
       ${pays ? `<h2>الدفعات</h2><table><thead><tr><th>الوقت</th><th>الطريقة</th><th>المبلغ</th></tr></thead><tbody>${pays}</tbody></table>` : ''}
-      <p class="c muted">${esc(s['invoiceFooter'] ?? '')}</p>`);
+      <p class="c muted">${esc(s['invoiceFooter'] ?? '')}</p>`, 'A5');
   }
 }

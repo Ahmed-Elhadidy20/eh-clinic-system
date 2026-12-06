@@ -12,7 +12,7 @@ export function printRx(r: Rx, set: Record<string, any>) {
     <div class="row"><span>الطبيب: د. ${esc(r.doctorName)}</span><span>روشتة رقم ${num(r.no)}</span></div><hr>
     <div style="font-size:26px;margin:10px 0">℞</div>${items}
     ${r.notes ? `<div class="box">${esc(r.notes)}</div>` : ''}
-    <div class="sig"><div>توقيع الطبيب</div><div>الختم</div></div>`);
+    <div class="sig"><div>توقيع الطبيب</div><div>الختم</div></div>`, 'A5');
 }
 
 @Component({
