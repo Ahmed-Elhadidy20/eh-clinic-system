@@ -3,7 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { Auth } from '../core/auth';
-import { ageFrom, dateAr, docName, esc, money, num, sumBy } from '../core/fmt';
+import { ageFrom, dateAr, docName, esc, money, num, sumBy, timeAr } from '../core/fmt';
 import { logoTag, printDoc } from '../core/print';
 import { AppForm, AppTable, Modal, Ui, type Col, type Field } from '../core/ui';
 import { APPT_STATUS, Data, invStatus, type Patient, type Rx } from '../data';
@@ -87,7 +87,8 @@ export class PatientFile {
   private router = inject(Router);
   protected num = num; protected dateAr = dateAr; protected money = money;
   private id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((m) => m.get('id') ?? '')), { initialValue: '' });
-  protected p = computed(() => this.d.patients.get(this.id()));
+  protected p = computed(() => { const x = this.d.patients.get(this.id()); return x && (!this.d.scopeDoctorId() || this.d.myPatientIds().has(x.id)) ? x : undefined; });
+  private mine = (docId: string) => !this.d.scopeDoctorId() || this.d.scopeDoctorIds().has(docId);
   protected tab = signal<'info' | 'visits' | 'rx' | 'appts' | 'bill'>('info');
   protected visit = signal(false);
   protected edit = signal<Record<string, any> | null>(null);
@@ -97,9 +98,9 @@ export class PatientFile {
     ...(this.auth.can('appointments.view') ? [{ k: 'appts', l: 'المواعيد' }] : []),
     ...(this.auth.can('billing.view') ? [{ k: 'bill', l: 'الحسابات' }] : []),
   ] as { k: 'info' | 'visits' | 'rx' | 'appts' | 'bill'; l: string }[]);
-  protected visits = computed(() => this.d.visits.items().filter((v) => v.patientId === this.id()).sort((a, b) => b.date.localeCompare(a.date)));
-  protected rxs = computed(() => this.d.rxs.items().filter((v) => v.patientId === this.id()).sort((a, b) => b.no - a.no));
-  protected appts = computed(() => this.d.appts.items().filter((v) => v.patientId === this.id()).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)));
+  protected visits = computed(() => this.d.visits.items().filter((v) => v.patientId === this.id() && this.mine(v.doctorId)).sort((a, b) => b.date.localeCompare(a.date)));
+  protected rxs = computed(() => this.d.rxs.items().filter((v) => v.patientId === this.id() && this.mine(v.doctorId)).sort((a, b) => b.no - a.no));
+  protected appts = computed(() => this.d.appts.items().filter((v) => v.patientId === this.id() && this.mine(v.doctorId)).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)));
   protected invs = computed(() => this.d.invoices.items().filter((v) => v.patientId === this.id()).sort((a, b) => b.no - a.no));
   protected billTotal = computed(() => sumBy(this.invs(), (i) => i.total));
   protected billPaid = computed(() => sumBy(this.invs(), (i) => i.paid));
@@ -108,7 +109,7 @@ export class PatientFile {
     { label: 'الطبيب', val: (r) => r.doctorName }, { label: 'الأدوية', val: (r) => r.items.map((i) => i.drug).join('، ') },
   ];
   protected apCols: Col<any>[] = [
-    { label: 'التاريخ', val: (a) => dateAr(a.date), raw: (a) => a.date }, { label: 'الوقت', val: (a) => a.time }, { label: 'الطبيب', val: (a) => a.doctorName },
+    { label: 'التاريخ', val: (a) => dateAr(a.date), raw: (a) => a.date }, { label: 'الوقت', val: (a) => timeAr(a.time), raw: (a) => a.time }, { label: 'الطبيب', val: (a) => a.doctorName },
     { label: 'النوع', val: (a) => a.type }, { label: 'الحالة', badge: (a) => APPT_STATUS[a.status] },
   ];
   protected invCols: Col<any>[] = [
