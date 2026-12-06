@@ -1,16 +1,18 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { doc, increment, writeBatch } from 'firebase/firestore';
+import { arrayUnion, doc, increment, writeBatch } from 'firebase/firestore';
 import { Auth } from './core/auth';
 import { db } from './core/firebase';
 import { dayKey, num, round2, sumBy } from './core/fmt';
 import { Meta } from './core/meta-store';
-import { Coll, type Base } from './core/store';
+import { Coll, type Base, type Where } from './core/store';
 
 export interface DaySched { on: boolean; from: string; to: string }
 export interface Doctor extends Base { name: string; specialty: string; phone: string; fee: number; room: string; slotMin: number; active: boolean; schedule: Record<string, DaySched>; uid?: string }
 export interface Patient extends Base {
   fileNo: number; name: string; nationalId: string; gender: string; birth: string; phone: string; phone2: string; address: string;
   bloodType: string; allergies: string; chronic: string; notes: string; emergencyName: string; emergencyPhone: string;
+  /** الأطباء الذين عالجوا المريض. الطبيب لا يرى الملف إلا إذا كان معرّفه في هذه القائمة (تشترطها القواعد). */
+  doctorIds?: string[];
 }
 export interface Appt extends Base {
   patientId: string; patientName: string; patientPhone: string; doctorId: string; doctorName: string; date: string; time: string; duration: number;
@@ -45,28 +47,56 @@ export class Data {
   private auth = inject(Auth);
   readonly meta = inject(Meta);
   readonly doctors = new Coll<Doctor>('clinicsys_doctors', 'doctors.view');
-  readonly patients = new Coll<Patient>('clinicsys_patients', 'patients.view');
-  readonly appts = new Coll<Appt>('clinicsys_appointments', 'appointments.view', { field: 'date', days: 400 });
-  readonly visits = new Coll<Visit>('clinicsys_visits', 'medical.view');
-  readonly rxs = new Coll<Rx>('clinicsys_prescriptions', 'medical.view');
+  readonly patients = new Coll<Patient>('clinicsys_patients', 'patients.view', undefined, () => this.patientScope());
+  readonly appts = new Coll<Appt>('clinicsys_appointments', 'appointments.view', { field: 'date', days: 400 }, () => this.doctorScope());
+  readonly visits = new Coll<Visit>('clinicsys_visits', 'medical.view', undefined, () => this.doctorScope());
+  readonly rxs = new Coll<Rx>('clinicsys_prescriptions', 'medical.view', undefined, () => this.doctorScope());
   readonly services = new Coll<Service>('clinicsys_services', 'doctors.view');
-  readonly invoices = new Coll<Invoice>('clinicsys_invoices', 'billing.view', { field: 'date', days: 800 });
+  readonly invoices = new Coll<Invoice>('clinicsys_invoices', 'billing.view', { field: 'date', days: 800 }, () => this.doctorScope());
   readonly payments = new Coll<Payment>('clinicsys_payments', 'billing.view', { field: 'date', days: 800 });
+
+  /**
+   * قيود الاستعلام التي تشترطها قواعد الأمان على حساب الطبيب.
+   * `null` تعني أن الحساب طبيب غير مربوط بسجل طبيب، فلا يُسمح له بقراءة المجموعة أصلاً.
+   * الحسابات غير المقيَّدة (المدير والاستقبال والمحاسب) بلا أي قيد.
+   */
+  private patientScope(): Where[] | null {
+    if (!this.scoped()) return [];
+    const id = this.scopeDoctorId();
+    return id ? [{ field: 'doctorIds', op: 'array-contains', value: id }] : null;
+  }
+  private doctorScope(): Where[] | null {
+    if (!this.scoped()) return [];
+    const id = this.scopeDoctorId();
+    return id ? [{ field: 'doctorId', op: '==', value: id }] : null;
+  }
 
   private me() { const p = this.auth.profile()!; return { id: p.uid, name: p.name }; }
   private ref(c: string, id: string) { return doc(db, 'clinicsys_' + c, id); }
 
   /**
-   * سجل الطبيب المرتبط بحساب المستخدم الحالي (doctor.uid === uid المستخدم).
-   * المدير لا يُقيَّد بأي طبيب، فيرى كل شيء كما كان.
+   * الحساب مقيَّد عندما يكون دوره «طبيب» أو عندما يحمل doctorId على بروفايله.
+   * المدير (ومالك النظام) غير مقيَّد ويرى كل شيء.
+   */
+  readonly scoped = computed(() => {
+    const p = this.auth.profile();
+    return !!p && !this.auth.isAdmin && (!!p.doctorId || p.role === 'doctor');
+  });
+  /**
+   * سجل الطبيب المرتبط بالحساب: من الحقل doctorId على البروفايل أولاً،
+   * ثم من doctors.uid (ربط قديم سابق لنشر القواعد المشددة).
    */
   readonly myDoctor = computed<Doctor | undefined>(() => {
     const p = this.auth.profile();
     if (!p || this.auth.isAdmin) return undefined;
-    return this.doctors.items().find((d) => d.uid === p.uid);
+    const linked = p.doctorId ? this.doctors.get(p.doctorId) : undefined;
+    return linked ?? this.doctors.items().find((d) => d.uid === p.uid);
   });
   /** معرّف الطبيب الذي تُقيَّد به الشاشات، أو '' لمن لا يُقيَّد (المدير أو حساب غير مرتبط بطبيب). */
-  readonly scopeDoctorId = computed(() => this.myDoctor()?.id ?? '');
+  readonly scopeDoctorId = computed(() => {
+    if (!this.scoped()) return '';
+    return this.auth.profile()?.doctorId || this.myDoctor()?.id || '';
+  });
   /** كل معرّفات الطبيب المقبولة في السجلات: معرّف سجله، ومعرّف حساب الدخول (سجلات قديمة كُتبت قبل الربط). */
   readonly scopeDoctorIds = computed<Set<string>>(() => { const m = this.myDoctor(); return new Set(m ? [m.id, ...(m.uid ? [m.uid] : [])] : []); });
   /** مرضى الطبيب الحالي: كل من له معه موعد أو زيارة. */
@@ -99,7 +129,8 @@ export class Data {
 
   async registerPatient(v: Record<string, any>) {
     const fileNo = await this.meta.next('patient');
-    return this.patients.add({ ...v, fileNo });
+    const mine = this.scopeDoctorId();
+    return this.patients.add({ ...v, fileNo, doctorIds: mine ? [mine] : [] });
   }
 
   /**
@@ -128,10 +159,22 @@ export class Data {
 
   async book(v: { patient: Patient; doctor: Doctor; date: string; time: string; type: string; notes: string }) {
     if (!this.freeSlots(v.doctor.id, v.date).includes(v.time)) throw new Error('هذا الموعد لم يعد متاحاً');
-    return this.appts.add({
+    const st = new Date().toISOString();
+    const id = this.appts.newId();
+    const b = writeBatch(db);
+    b.set(this.ref('appointments', id), {
       patientId: v.patient.id, patientName: v.patient.name, patientPhone: v.patient.phone, doctorId: v.doctor.id, doctorName: v.doctor.name,
       date: v.date, time: v.time, duration: v.doctor.slotMin, type: v.type, status: 'booked', notes: v.notes, byName: this.me().name,
+      createdAt: st, createdBy: this.me().id,
     });
+    // القواعد تشترط أن يكون الطبيب مذكوراً في doctorIds على ملف المريض،
+    // فنضيفه في نفس الدفعة التي تُنشئ الموعد.
+    const ids = v.patient.doctorIds ?? [];
+    if (!ids.includes(v.doctor.id)) {
+      b.update(this.ref('patients', v.patient.id), { doctorIds: arrayUnion(v.doctor.id), updatedAt: st });
+    }
+    await b.commit();
+    return id;
   }
 
   /** Save the visit, optional prescription, and mark the appointment done (one atomic batch). */
@@ -148,6 +191,10 @@ export class Data {
       });
     }
     if (v.appt) b.update(this.ref('appointments', v.appt.id), { status: 'done', visitId: vid, updatedAt: st });
+    const ids = v.patient.doctorIds ?? [];
+    if (!ids.includes(v.doctor.id) && this.auth.can('patients.edit')) {
+      b.update(this.ref('patients', v.patient.id), { doctorIds: arrayUnion(v.doctor.id), updatedAt: st });
+    }
     await b.commit();
     return vid;
   }
