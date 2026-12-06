@@ -4,6 +4,7 @@ import { Data } from '../data';
 import { Meta } from '../core/meta-store';
 import { AppForm, Ui, type Field } from '../core/ui';
 import { clearDemo, demoCount, seedDemo } from '../seed';
+import { shrinkImage } from '../core/img';
 
 @Component({
   selector: 'app-settings',
@@ -12,6 +13,16 @@ import { clearDemo, demoCount, seedDemo } from '../seed';
     <div class="card" style="max-width:720px"><h3><i class="ic ic-settings"></i> إعدادات العيادة</h3>
       <app-form [fields]="fields" [value]="meta.settings()" [cancelable]="false" [busy]="busy()" (save)="save($event)" /></div>
 
+
+    <div class="card" style="max-width:720px;margin-top:16px">
+      <h3><i class="ic ic-settings"></i> شعار العيادة</h3>
+      <p class="muted">يظهر أعلى الفاتورة والروشتة المطبوعة. تُصغَّر الصورة تلقائياً إلى 320 بكسل حتى لا تثقل النظام.</p>
+      @if (logo()) { <img [src]="logo()" alt="شعار العيادة" style="max-height:72px;max-width:200px;display:block;margin:0 0 10px" /> }
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <label class="btn" style="cursor:pointer">اختيار صورة<input type="file" accept="image/*" style="display:none" (change)="pickLogo($event)" /></label>
+        @if (logo()) { <button class="btn danger" (click)="removeLogo()">إزالة الشعار</button> }
+      </div>
+    </div>
     <div class="card" style="max-width:720px;margin-top:16px">
       <h3><i class="ic ic-flask"></i> بيانات تجريبية</h3>
       <p class="muted">
@@ -36,6 +47,21 @@ export class Settings {
   private auth = inject(Auth);
   protected busy = signal(false);
   protected count = computed(() => demoCount(this.data));
+
+  protected logo = computed(() => String(this.meta.settings()['logo'] ?? ''));
+  async pickLogo(e: Event) {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    if (f.size > 3 * 1024 * 1024) return this.ui.error('الصورة كبيرة — اختر صورة أصغر من 3 ميجابايت');
+    try {
+      const data = await shrinkImage(f, 320, 320, 0.85);
+      await this.meta.save({ logo: data });
+      this.ui.toast('تم حفظ الشعار');
+    } catch (err) { this.ui.error(err); }
+    (e.target as HTMLInputElement).value = '';
+  }
+  async removeLogo() { await this.meta.save({ logo: '' }); this.ui.toast('تم إزالة الشعار'); }
+
   protected fields: Field[] = [
     { key: 'clinicName', label: 'اسم العيادة (يظهر في الروشتة والفاتورة)', required: true, full: true },
     { key: 'phone', label: 'هاتف العيادة', type: 'tel' }, { key: 'address', label: 'العنوان' },

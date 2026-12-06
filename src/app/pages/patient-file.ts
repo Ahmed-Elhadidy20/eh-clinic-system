@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { Auth } from '../core/auth';
 import { ageFrom, dateAr, docName, esc, money, num, sumBy } from '../core/fmt';
-import { printDoc } from '../core/print';
+import { logoTag, printDoc } from '../core/print';
 import { AppForm, AppTable, Modal, Ui, type Col, type Field } from '../core/ui';
 import { APPT_STATUS, Data, invStatus, type Patient, type Rx } from '../data';
 import { VisitModal } from './visit-modal';
@@ -146,7 +146,7 @@ export class PatientFile {
   }
   printFile(p: Patient) {
     const rows = this.visits().map((v) => `<tr><td>${dateAr(v.date)}</td><td>${esc(v.doctorName)}</td><td>${esc(v.complaint)}</td><td>${esc(v.diagnosis)}</td></tr>`).join('');
-    printDoc('ملف ' + p.name, `<h1>${esc(this.d.meta.get('clinicName'))}</h1><div class="c muted">ملف مريض</div>
+    printDoc('ملف ' + p.name, `${logoTag(this.d.meta.get('logo'))}<h1>${esc(this.d.meta.get('clinicName'))}</h1><div class="c muted">ملف مريض</div>
       <div class="box"><div class="b">${esc(p.name)} — ملف رقم ${num(p.fileNo)}</div><div>${p.gender} · ${p.birth ? num(ageFrom(p.birth)!) + ' سنة' : ''} · ${esc(p.phone)}</div>
       <div>فصيلة الدم: ${esc(p.bloodType || '—')} · حساسية: ${esc(p.allergies || 'لا يوجد')} · أمراض مزمنة: ${esc(p.chronic || 'لا يوجد')}</div></div>
       <h2>الزيارات</h2><table><thead><tr><th>التاريخ</th><th>الطبيب</th><th>الشكوى</th><th>التشخيص</th></tr></thead><tbody>${rows}</tbody></table>`);

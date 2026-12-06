@@ -45,10 +45,13 @@ export const NAV: { path: string; label: string; ico: string; perm?: string }[] 
   { path: '/settings', label: 'الإعدادات', ico: '⚙️', perm: 'settings.edit' },
 ];
 
+export const ORG_KEY = 'clinicName';
+
 export const SETTINGS_DEFAULTS = {
   clinicName: 'عيادة النور التخصصية',
   phone: '01001234567',
   address: 'شارع الجيش، المنصورة',
   slotMinutes: 20,
   invoiceFooter: 'نتمنى لكم دوام الصحة',
+  logo: '',
 };

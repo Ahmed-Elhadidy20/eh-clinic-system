@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Auth } from '../core/auth';
 import { addDays, dateAr, dateTimeAr, dayKey, docName, esc, money, num, sumBy } from '../core/fmt';
-import { printDoc } from '../core/print';
+import { logoTag, printDoc } from '../core/print';
 import { AppForm, AppTable, Modal, Ui, type Col, type RowAction } from '../core/ui';
 import { Data, invStatus, type Invoice, type Payment } from '../data';
 import { InvoiceModal } from './invoice-modal';
@@ -82,7 +82,7 @@ export class Billing {
     const s = this.d.meta.settings();
     const rows = i.items.map((x) => `<tr><td>${esc(x.name)}</td><td>${num(x.qty)}</td><td>${money(x.price)}</td><td>${money(x.qty * x.price)}</td></tr>`).join('');
     const pays = this.d.payments.items().filter((p) => p.invoiceId === i.id).map((p) => `<tr><td>${dateTimeAr(p.at)}</td><td>${METHOD[p.method] ?? p.method}</td><td>${money(p.amount)}</td></tr>`).join('');
-    printDoc('فاتورة ' + i.no, `<h1>${esc(s['clinicName'])}</h1><div class="c muted">${esc(s['address'] ?? '')} ${s['phone'] ? '· ' + esc(s['phone']) : ''}</div><hr>
+    printDoc('فاتورة ' + i.no, `${logoTag(s['logo'])}<h1>${esc(s['clinicName'])}</h1><div class="c muted">${esc(s['address'] ?? '')} ${s['phone'] ? '· ' + esc(s['phone']) : ''}</div><hr>
       <div class="row"><span>فاتورة رقم <b>${num(i.no)}</b></span><span>${dateAr(i.date)}</span></div>
       <div class="row"><span>المريض: <b>${esc(i.patientName)}</b></span><span>${i.doctorName ? 'الطبيب: ' + esc(docName(i.doctorName)) : ''}</span></div>
       <table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
