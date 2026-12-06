@@ -3,7 +3,7 @@ import { Auth } from '../core/auth';
 import { Data } from '../data';
 import { Meta } from '../core/meta-store';
 import { AppForm, Ui, type Field } from '../core/ui';
-import { clearDemo, demoCount, demoTotal, seedDemo } from '../seed';
+import { clearDemo, demoCount, demoTotal, resetDemo, seedDemo } from '../seed';
 import { shrinkImage } from '../core/img';
 
 @Component({
@@ -35,6 +35,7 @@ import { shrinkImage } from '../core/img';
       </p>
       @if (prog(); as p) { <div class="hint-box" style="margin-bottom:10px">جارٍ المسح… {{ p.done }} من {{ p.total }}</div> }
       <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn primary" [disabled]="busy()" (click)="reset()"><i class="ic ic-refresh"></i> إعادة ضبط الديمو</button>
         <button class="btn" [disabled]="busy() || count() > 0" (click)="seed()">تحميل بيانات تجريبية</button>
         <button class="btn danger" [disabled]="busy() || total() === 0" (click)="clear()">مسح البيانات التجريبية</button>
       </div>
@@ -80,6 +81,18 @@ export class Settings {
     this.busy.set(true);
     try { await seedDemo(this.data, this.auth.profile()?.name ?? 'المدير'); this.ui.toast('تم تحميل البيانات التجريبية'); }
     catch (e) { this.ui.error(e); }
+    this.busy.set(false);
+  }
+  /** زر واحد للعرض على العميل: يمسح كل التجريبي ثم يحمّله من جديد بحالة نظيفة. */
+  async reset() {
+    if (!(await this.ui.confirm('إعادة ضبط الديمو: يمسح كل السجلات التجريبية ثم يحمّلها من جديد. البيانات الحقيقية لا تُمس.', 'إعادة الضبط', true))) return;
+    this.busy.set(true);
+    this.prog.set({ done: 0, total: 1 });
+    try {
+      const r = await resetDemo(this.data, this.auth.profile()?.name ?? 'المدير', (done, total) => this.prog.set({ done, total }));
+      this.ui.toast(`تمت إعادة الضبط: ${r.cleared.deleted} سجل قديم، و${r.patients} مرضى في الديمو الجديد`);
+    } catch (e) { this.ui.error(e); }
+    this.prog.set(null);
     this.busy.set(false);
   }
   async clear() {
