@@ -112,6 +112,15 @@ export async function seedDemo(d: Data, byName: string) {
     });
   }
 
+  // ملف المريض يحمل قائمة أطبائه: القواعد تمنع الطبيب من فتح ملف لا يذكر اسمه.
+  const patDoctors = new Map<string, string[]>();
+  for (const a of appts) {
+    const list = patDoctors.get(a.pt) ?? [];
+    if (!list.includes(a.dr)) list.push(a.dr);
+    patDoctors.set(a.pt, list);
+  }
+  for (const [pid, ids] of patDoctors) await put(d.patients, pid, { doctorIds: ids });
+
   const visits = [
     {
       id: 'vs-ap-1', appt: 'ap-1', pt: 'pt-1', dr: 'dr-1', days: 1,
@@ -175,4 +184,11 @@ export async function seedDemo(d: Data, byName: string) {
 
   await setDoc(doc(db, PREFIX + '_meta', 'counters'), { patient: 6, rx: 2, invoice: 3 }, { merge: true });
   return PATIENTS.length;
+}
+
+/** زر «إعادة ضبط الديمو»: يمسح السجلات التجريبية ثم يحمّلها من جديد. */
+export async function resetDemo(d: Data, byName: string, onProgress?: (done: number, total: number) => void) {
+  const cleared = await clearDemo(d, onProgress);
+  const patients = await seedDemo(d, byName);
+  return { cleared, patients };
 }
