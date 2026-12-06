@@ -14,12 +14,12 @@ interface Agg { name: string; count: number; amount: number }
       <label class="small muted">من</label><input class="input" style="width:160px" type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
       <label class="small muted">إلى</label><input class="input" style="width:160px" type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
       <button class="btn sm" (click)="range(0)">اليوم</button><button class="btn sm" (click)="range(6)">7 أيام</button><button class="btn sm" (click)="range(29)">30 يوماً</button>
-      <span class="sp"></span><button class="btn" (click)="print()">🖨️ طباعة</button></div></div>
+      <span class="sp"></span><button class="btn" (click)="print()"><i class="ic ic-printer"></i> طباعة</button></div></div>
     <div class="grid g-4">
-      <div class="card stat"><div class="icon">💰</div><div><div class="label">الإيرادات المحصّلة</div><div class="value up">{{ money(collected()) }}</div></div></div>
-      <div class="card stat"><div class="icon">🧾</div><div><div class="label">إجمالي الفواتير</div><div class="value">{{ money(billed()) }}</div></div></div>
-      <div class="card stat"><div class="icon">📅</div><div><div class="label">المواعيد</div><div class="value">{{ num(appts().length) }}</div></div></div>
-      <div class="card stat"><div class="icon">🧑‍⚕️</div><div><div class="label">مرضى جدد</div><div class="value">{{ num(newPatients()) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-money"></i></div><div><div class="label">الإيرادات المحصّلة</div><div class="value up">{{ money(collected()) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-receipt"></i></div><div><div class="label">إجمالي الفواتير</div><div class="value">{{ money(billed()) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-calendar"></i></div><div><div class="label">المواعيد</div><div class="value">{{ num(appts().length) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-stethoscope"></i></div><div><div class="label">مرضى جدد</div><div class="value">{{ num(newPatients()) }}</div></div></div>
     </div>
     <div class="grid g-21">
       <div class="card"><h3>الإيراد اليومي</h3>@if (days().labels.length) { <app-bar-chart [labels]="days().labels" [values]="days().values" /> } @else { <div class="empty">لا مدفوعات في الفترة</div> }</div>

@@ -14,7 +14,7 @@ export const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) 
   template: `
     <div class="card">
       <div class="page-head"><h2>المرضى ({{ num(d.patients.items().length) }})</h2>
-        @if (auth.can('patients.edit')) { <button class="btn primary" (click)="form.set({ gender: 'ذكر' })">➕ تسجيل مريض جديد</button> }
+        @if (auth.can('patients.edit')) { <button class="btn primary" (click)="form.set({ gender: 'ذكر' })"><i class="ic ic-plus"></i> تسجيل مريض جديد</button> }
       </div>
       <app-table [rows]="rows()" [cols]="cols" csv="patients" [title]="'المرضى'" [clickable]="true" (rowClick)="open($event)" placeholder="بحث بالاسم أو الهاتف أو الرقم القومي أو رقم الملف…" [searchKeys]="key" />
     </div>

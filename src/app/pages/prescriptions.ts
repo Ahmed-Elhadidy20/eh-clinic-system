@@ -19,7 +19,7 @@ export function printRx(r: Rx, set: Record<string, any>) {
   selector: 'app-prescriptions',
   imports: [AppTable],
   template: `<div class="card"><div class="page-head"><h2>الروشتات</h2></div>
-    <app-table [rows]="rows()" [cols]="cols" [actions]="[{ label: 'طباعة', icon: '🖨️', run: print }]" csv="prescriptions" [title]="'الروشتات'" placeholder="بحث باسم المريض أو الدواء…" [searchKeys]="key" /></div>`,
+    <app-table [rows]="rows()" [cols]="cols" [actions]="[{ label: 'طباعة', icon: '🖨', run: print }]" csv="prescriptions" [title]="'الروشتات'" placeholder="بحث باسم المريض أو الدواء…" [searchKeys]="key" /></div>`,
 })
 export class Prescriptions {
   private d = inject(Data);

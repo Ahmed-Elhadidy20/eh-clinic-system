@@ -14,14 +14,14 @@ const METHOD: Record<string, string> = { cash: 'نقداً', card: 'بطاقة',
   imports: [AppTable, AppForm, Modal, InvoiceModal],
   template: `
     <div class="grid g-3">
-      <div class="card stat"><div class="icon">🧾</div><div><div class="label">إجمالي الفواتير (الفترة)</div><div class="value">{{ money(total()) }}</div></div></div>
-      <div class="card stat"><div class="icon">✅</div><div><div class="label">المحصّل</div><div class="value up">{{ money(paid()) }}</div></div></div>
-      <div class="card stat"><div class="icon">⏳</div><div><div class="label">المتبقي</div><div class="value down">{{ money(total() - paid()) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-receipt"></i></div><div><div class="label">إجمالي الفواتير (الفترة)</div><div class="value">{{ money(total()) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-check"></i></div><div><div class="label">المحصّل</div><div class="value up">{{ money(paid()) }}</div></div></div>
+      <div class="card stat"><div class="icon"><i class="ic ic-clock"></i></div><div><div class="label">المتبقي</div><div class="value down">{{ money(total() - paid()) }}</div></div></div>
     </div>
     <div class="tabs no-print"><button [class.on]="tab() === 'i'" (click)="tab.set('i')">الفواتير</button><button [class.on]="tab() === 'p'" (click)="tab.set('p')">المدفوعات</button></div>
     <div class="card">
       <div class="page-head"><h2>{{ tab() === 'i' ? 'الفواتير' : 'سجل المدفوعات' }}</h2>
-        @if (auth.can('billing.edit') && tab() === 'i') { <button class="btn primary" (click)="nw.set(true)">➕ فاتورة جديدة</button> }
+        @if (auth.can('billing.edit') && tab() === 'i') { <button class="btn primary" (click)="nw.set(true)"><i class="ic ic-plus"></i> فاتورة جديدة</button> }
       </div>
       <div class="toolbar" style="margin:10px 0">
         <label class="small muted">من</label><input class="input" style="width:160px" type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
@@ -73,7 +73,7 @@ export class Billing {
   ];
   protected acts = computed<RowAction<Invoice>[]>(() => [
     ...(this.auth.can('payments.take') ? [{ label: 'تحصيل', icon: '💵', kind: 'success' as const, show: (i: Invoice) => i.paid < i.total, run: (i: Invoice) => this.pay.set(i) }] : []),
-    { label: 'طباعة', icon: '🖨️', run: (i: Invoice) => this.print(i) },
+    { label: 'طباعة', icon: '🖨', run: (i: Invoice) => this.print(i) },
   ]);
   async doPay(inv: Invoice, v: Record<string, any>) {
     try { await this.d.pay(inv, v['amount'], v['method']); this.pay.set(null); this.ui.toast('تم التحصيل'); } catch (e) { this.ui.error(e); }

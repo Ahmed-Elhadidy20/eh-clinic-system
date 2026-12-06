@@ -12,17 +12,17 @@ import { Data, type Appt, type Doctor, type Patient, type RxItem } from '../data
     <app-modal [title]="'كشف: ' + patient().name" width="760px" (closed)="closed.emit()">
       <app-form [fields]="fields()" [value]="init()" submitLabel="حفظ الكشف" [busy]="busy()" (save)="save($event)" (cancel)="closed.emit()">
       </app-form>
-      <h3 style="margin:16px 0 8px">💊 الروشتة (اختياري)</h3>
+      <h3 style="margin:16px 0 8px"><i class="ic ic-pill"></i> الروشتة (اختياري)</h3>
       @for (r of rx(); track $index) {
         <div class="rx-row">
           <input class="input" placeholder="الدواء" [value]="r.drug" (input)="upd($index, 'drug', $any($event.target).value)" />
           <input class="input" placeholder="الجرعة" [value]="r.dose" (input)="upd($index, 'dose', $any($event.target).value)" />
           <input class="input" placeholder="التكرار (مثال: 3 مرات يومياً)" [value]="r.freq" (input)="upd($index, 'freq', $any($event.target).value)" />
           <input class="input" placeholder="المدة" [value]="r.duration" (input)="upd($index, 'duration', $any($event.target).value)" />
-          <button class="btn sm danger" type="button" (click)="del($index)">✕</button>
+          <button class="btn sm danger" type="button" (click)="del($index)"><i class="ic ic-x"></i></button>
         </div>
       }
-      <button class="btn sm" type="button" (click)="addRx()">➕ إضافة دواء</button>
+      <button class="btn sm" type="button" (click)="addRx()"><i class="ic ic-plus"></i> إضافة دواء</button>
       @if (rx().length) { <div class="field" style="margin-top:10px"><label>ملاحظات الروشتة</label><input class="input" [value]="rxNotes()" (input)="rxNotes.set($any($event.target).value)" /></div> }
       <p class="muted small" style="margin-top:10px">يُحفظ الكشف والروشتة معاً. اضغط «حفظ الكشف» في الأعلى.</p>
     </app-modal>

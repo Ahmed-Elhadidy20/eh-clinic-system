@@ -21,14 +21,14 @@ import { printRx } from './prescriptions';
           <div class="row"><span class="avatar" style="width:54px;height:54px;font-size:22px">{{ p.name[0] }}</span>
             <div><h2>{{ p.name }}</h2><div class="muted small">ملف رقم {{ num(p.fileNo) }} · {{ p.gender }} @if (p.birth) { · {{ num(age(p)!) }} سنة }</div></div></div>
           <div class="row" style="flex-wrap:wrap">
-            @if (auth.can('medical.edit')) { <button class="btn primary" (click)="visit.set(true)">🩺 كشف جديد</button> }
-            @if (auth.can('patients.edit')) { <button class="btn" (click)="edit.set({ ...p })">✏️ تعديل البيانات</button> }
-            @if (auth.can('patients.edit')) { <button class="btn danger" (click)="remove(p)">🗑 حذف المريض</button> }
-            <button class="btn" (click)="printFile(p)">🖨️ طباعة الملف</button>
-            <a class="btn" routerLink="/patients">← المرضى</a>
+            @if (auth.can('medical.edit')) { <button class="btn primary" (click)="visit.set(true)"><i class="ic ic-stethoscope"></i> كشف جديد</button> }
+            @if (auth.can('patients.edit')) { <button class="btn" (click)="edit.set({ ...p })"><i class="ic ic-edit"></i> تعديل البيانات</button> }
+            @if (auth.can('patients.edit')) { <button class="btn danger" (click)="remove(p)"><i class="ic ic-trash"></i> حذف المريض</button> }
+            <button class="btn" (click)="printFile(p)"><i class="ic ic-printer"></i> طباعة الملف</button>
+            <a class="btn" routerLink="/patients"><i class="ic ic-arrow-left"></i> المرضى</a>
           </div>
         </div>
-        @if (p.allergies) { <div class="warn-box" style="margin-top:12px;background:var(--danger-soft);color:var(--danger)">⚠️ حساسية: {{ p.allergies }}</div> }
+        @if (p.allergies) { <div class="warn-box" style="margin-top:12px;background:var(--danger-soft);color:var(--danger)"><i class="ic ic-alert"></i> حساسية: {{ p.allergies }}</div> }
         @if (p.chronic) { <div class="warn-box" style="margin-top:8px">أمراض مزمنة: {{ p.chronic }}</div> }
       </div>
       <div class="tabs no-print">
@@ -57,7 +57,7 @@ import { printRx } from './prescriptions';
             </div>
           } @empty { <div class="card empty">لا توجد زيارات مسجلة</div> }
         }
-        @case ('rx') { <div class="card"><app-table [rows]="rxs()" [cols]="rxCols" csv="patient-prescriptions" [title]="'روشتات المريض'" [actions]="[{ label: 'طباعة', icon: '🖨️', run: printRxRow }]" [searchable]="false" /></div> }
+        @case ('rx') { <div class="card"><app-table [rows]="rxs()" [cols]="rxCols" csv="patient-prescriptions" [title]="'روشتات المريض'" [actions]="[{ label: 'طباعة', icon: '🖨', run: printRxRow }]" [searchable]="false" /></div> }
         @case ('appts') { <div class="card"><app-table [rows]="appts()" [cols]="apCols" csv="patient-appointments" [title]="'مواعيد المريض'" [searchable]="false" /></div> }
         @case ('bill') {
           <div class="grid g-3">

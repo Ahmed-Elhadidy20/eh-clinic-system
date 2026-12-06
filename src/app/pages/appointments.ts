@@ -14,12 +14,12 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
   template: `
     <div class="card">
       <div class="page-head"><h2>المواعيد</h2>
-        @if (auth.can('appointments.edit')) { <button class="btn primary" (click)="book.set({ date: date(), type: 'كشف', doctorId: docFilter() })">➕ حجز موعد</button> }
+        @if (auth.can('appointments.edit')) { <button class="btn primary" (click)="book.set({ date: date(), type: 'كشف', doctorId: docFilter() })"><i class="ic ic-plus"></i> حجز موعد</button> }
       </div>
       <div class="toolbar" style="margin:12px 0">
-        <button class="btn sm" (click)="shift(-1)">▶</button>
+        <button class="btn sm" (click)="shift(-1)"><i class="ic ic-arrow-right"></i></button>
         <input class="input" style="width:170px" type="date" [value]="date()" (change)="date.set($any($event.target).value)" />
-        <button class="btn sm" (click)="shift(1)">◀</button>
+        <button class="btn sm" (click)="shift(1)"><i class="ic ic-arrow-left"></i></button>
         <button class="btn sm" (click)="date.set(today)">اليوم</button>
         <span class="chip">{{ weekday() }} · {{ dateAr(date()) }}</span>
         <select class="select" style="width:210px" (change)="docFilter.set($any($event.target).value)">

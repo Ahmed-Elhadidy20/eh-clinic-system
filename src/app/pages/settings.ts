@@ -9,11 +9,11 @@ import { clearDemo, demoCount, seedDemo } from '../seed';
   selector: 'app-settings',
   imports: [AppForm],
   template: `
-    <div class="card" style="max-width:720px"><h3>⚙️ إعدادات العيادة</h3>
+    <div class="card" style="max-width:720px"><h3><i class="ic ic-settings"></i> إعدادات العيادة</h3>
       <app-form [fields]="fields" [value]="meta.settings()" [cancelable]="false" [busy]="busy()" (save)="save($event)" /></div>
 
     <div class="card" style="max-width:720px;margin-top:16px">
-      <h3>🧪 بيانات تجريبية</h3>
+      <h3><i class="ic ic-flask"></i> بيانات تجريبية</h3>
       <p class="muted">
         بيانات وهمية (أطباء، مرضى، مواعيد، روشتات وفواتير) لعرض النظام على العميل.
         كل سجل يحمل علامة «تجريبي»، والحذف يمسح هذه السجلات فقط ولا يقترب من أي بيانات حقيقية.

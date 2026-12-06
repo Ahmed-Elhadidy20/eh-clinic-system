@@ -8,14 +8,14 @@ import { APPT_STATUS, Data } from '../data';
   selector: 'app-home',
   imports: [RouterLink],
   template: `
-    <div class="card"><h3>👋 أهلاً {{ auth.profile()?.name }}</h3><div class="muted small">{{ d.meta.get('clinicName') }}</div></div>
+    <div class="card"><h3><i class="ic ic-user-check"></i> أهلاً {{ auth.profile()?.name }}</h3><div class="muted small">{{ d.meta.get('clinicName') }}</div></div>
     <div class="grid g-4">
       @if (auth.can('appointments.view')) {
-        <div class="card stat"><div class="icon">📅</div><div><div class="label">مواعيد اليوم</div><div class="value">{{ num(today().length) }}</div></div></div>
-        <div class="card stat"><div class="icon">🙋</div><div><div class="label">في الانتظار</div><div class="value">{{ num(waiting()) }}</div></div></div>
+        <div class="card stat"><div class="icon"><i class="ic ic-calendar"></i></div><div><div class="label">مواعيد اليوم</div><div class="value">{{ num(today().length) }}</div></div></div>
+        <div class="card stat"><div class="icon"><i class="ic ic-user-check"></i></div><div><div class="label">في الانتظار</div><div class="value">{{ num(waiting()) }}</div></div></div>
       }
-      @if (auth.can('patients.view')) { <div class="card stat"><div class="icon">🧑‍⚕️</div><div><div class="label">إجمالي المرضى</div><div class="value">{{ num(d.patients.items().length) }}</div></div></div> }
-      @if (auth.can('billing.view')) { <div class="card stat"><div class="icon">💰</div><div><div class="label">تحصيل اليوم</div><div class="value up">{{ money(collected()) }}</div></div></div> }
+      @if (auth.can('patients.view')) { <div class="card stat"><div class="icon"><i class="ic ic-stethoscope"></i></div><div><div class="label">إجمالي المرضى</div><div class="value">{{ num(d.patients.items().length) }}</div></div></div> }
+      @if (auth.can('billing.view')) { <div class="card stat"><div class="icon"><i class="ic ic-money"></i></div><div><div class="label">تحصيل اليوم</div><div class="value up">{{ money(collected()) }}</div></div></div> }
     </div>
     @if (auth.can('appointments.view')) {
       <div class="card"><h3>مواعيد اليوم <a routerLink="/appointments" class="link small">كل المواعيد</a></h3>

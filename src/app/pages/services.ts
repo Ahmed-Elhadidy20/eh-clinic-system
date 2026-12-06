@@ -10,7 +10,7 @@ import { Data, type Service } from '../data';
   template: `
     <div class="card">
       <div class="page-head"><h2>الخدمات والأسعار</h2>
-        @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="form.set({ active: true, price: 0 })">➕ خدمة جديدة</button> }
+        @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="form.set({ active: true, price: 0 })"><i class="ic ic-plus"></i> خدمة جديدة</button> }
       </div>
       <app-table [rows]="d.services.items()" [cols]="cols" [actions]="acts()" csv="services" [title]="'الخدمات'" />
     </div>
@@ -31,7 +31,7 @@ export class Services {
     { label: 'الحالة', badge: (s) => (s.active ? { t: 'متاحة', k: 'success' } : { t: 'موقوفة', k: 'muted' }) },
   ];
   protected acts = computed<RowAction<Service>[]>(() => this.auth.can('doctors.edit') ? [
-    { label: 'تعديل', icon: '✏️', run: (s) => this.form.set({ ...s }) },
+    { label: 'تعديل', icon: '✏', run: (s) => this.form.set({ ...s }) },
     { label: 'تبديل الحالة', icon: '🔁', run: (s) => this.d.services.update(s.id, { active: !s.active }) },
   ] : []);
   async save(v: Record<string, any>) {

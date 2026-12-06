@@ -30,15 +30,15 @@ import { Data, type Doctor, type InvItem, type Patient } from '../data';
           <option value="">أضف خدمة من القائمة…</option>
           @for (s of d.services.items(); track s.id) { @if (s.active) { <option [value]="s.id">{{ s.name }} — {{ money(s.price) }}</option> } }
         </select>
-        <button class="btn" type="button" (click)="addService(sel.value); sel.value = ''">➕ خدمة</button>
-        <button class="btn" type="button" (click)="addCustom()">➕ بند حر</button>
+        <button class="btn" type="button" (click)="addService(sel.value); sel.value = ''"><i class="ic ic-plus"></i> خدمة</button>
+        <button class="btn" type="button" (click)="addCustom()"><i class="ic ic-plus"></i> بند حر</button>
       </div>
       <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead><tbody>
         @for (l of items(); track $index) {
           <tr><td><input class="input" [value]="l.name" (input)="upd($index, 'name', $any($event.target).value)" /></td>
             <td><input class="input" style="width:80px" type="number" min="1" [value]="l.qty" (input)="upd($index, 'qty', $any($event.target).value)" /></td>
             <td><input class="input" style="width:110px" type="number" min="0" [value]="l.price" (input)="upd($index, 'price', $any($event.target).value)" /></td>
-            <td>{{ money(l.qty * l.price) }}</td><td><button class="btn sm danger" (click)="del($index)">✕</button></td></tr>
+            <td>{{ money(l.qty * l.price) }}</td><td><button class="btn sm danger" (click)="del($index)"><i class="ic ic-x"></i></button></td></tr>
         } @empty { <tr><td colspan="5" class="empty">أضف بنداً واحداً على الأقل</td></tr> }
       </tbody></table></div>
       <div class="form-grid" style="margin-top:12px">

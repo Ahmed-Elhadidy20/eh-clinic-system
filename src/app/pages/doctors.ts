@@ -10,7 +10,7 @@ import { DAYS, Data, defaultSchedule, type Doctor } from '../data';
   template: `
     <div class="card">
       <div class="page-head"><h2>الأطباء وجداول العمل</h2>
-        @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="open({ active: true, slotMin: 20, schedule: sched() })">➕ طبيب جديد</button> }
+        @if (auth.can('doctors.edit')) { <button class="btn primary" (click)="open({ active: true, slotMin: 20, schedule: sched() })"><i class="ic ic-plus"></i> طبيب جديد</button> }
       </div>
       <app-table [rows]="d.doctors.items()" [cols]="cols" [actions]="acts()" csv="doctors" [title]="'الأطباء'" [searchable]="false" />
     </div>
@@ -59,7 +59,7 @@ export class Doctors {
     { label: 'الحالة', badge: (x) => (x.active ? { t: 'يعمل', k: 'success' } : { t: 'موقوف', k: 'muted' }) },
   ];
   protected acts = computed<RowAction<Doctor>[]>(() => this.auth.can('doctors.edit') ? [
-    { label: 'تعديل', icon: '✏️', run: (x) => this.open({ ...x }) },
+    { label: 'تعديل', icon: '✏', run: (x) => this.open({ ...x }) },
       { label: 'حذف', icon: '🗑', kind: 'danger' as const, run: (x) => this.remove(x) },
     { label: 'إيقاف', icon: '⛔', kind: 'danger', show: (x) => x.active, run: (x) => this.setActive(x, false) },
     { label: 'تفعيل', icon: '✅', show: (x) => !x.active, run: (x) => this.setActive(x, true) },
