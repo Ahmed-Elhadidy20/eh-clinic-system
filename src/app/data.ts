@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { doc, increment, writeBatch } from 'firebase/firestore';
 import { Auth } from './core/auth';
 import { db } from './core/firebase';
-import { dayKey, round2, sumBy } from './core/fmt';
+import { dayKey, num, round2, sumBy } from './core/fmt';
 import { Meta } from './core/meta-store';
 import { Coll, type Base } from './core/store';
 
@@ -79,19 +79,28 @@ export class Data {
     return this.patients.add({ ...v, fileNo });
   }
 
-  /** Removes a patient together with their appointments, visits, prescriptions, invoices and payments. */
+  /**
+   * يحذف ملف المريض مع مواعيده وزياراته وروشتاته.
+   * السجلات المالية (الفواتير والمدفوعات) لا تُحذف مع الملف أبداً: إن وُجدت فاتورة أو دفعة
+   * يُرفض الحذف برسالة واضحة، لأن حذف الفواتير يمحو أرقام إيرادات موثّقة.
+   */
   async deletePatient(id: string) {
-    const pays = this.payments.items().filter((x) => x.patientId === id);
     const invs = this.invoices.items().filter((x) => x.patientId === id);
+    const pays = this.payments.items().filter((x) => x.patientId === id);
+    if (invs.length || pays.length) {
+      const parts: string[] = [];
+      if (invs.length) parts.push(`${num(invs.length)} فاتورة`);
+      if (pays.length) parts.push(`${num(pays.length)} دفعة`);
+      throw new Error(`لا يمكن حذف الملف: للمريض ${parts.join(' و')} مسجّلة. السجلات المالية لا تُحذف مع الملف.`);
+    }
     const rxs = this.rxs.items().filter((x) => x.patientId === id);
     const visits = this.visits.items().filter((x) => x.patientId === id);
     const appts = this.appts.items().filter((x) => x.patientId === id);
-    for (const x of pays) await this.payments.remove(x.id);
-    for (const x of invs) await this.invoices.remove(x.id);
     for (const x of rxs) await this.rxs.remove(x.id);
     for (const x of visits) await this.visits.remove(x.id);
     for (const x of appts) await this.appts.remove(x.id);
     await this.patients.remove(id);
+    if (this.patients.items().some((p) => p.id === id)) throw new Error('لم يُحذف الملف — تحقق من صلاحيتك ثم أعد المحاولة.');
   }
 
   async book(v: { patient: Patient; doctor: Doctor; date: string; time: string; type: string; notes: string }) {

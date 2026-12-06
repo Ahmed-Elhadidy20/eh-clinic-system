@@ -140,7 +140,7 @@ export class PatientFile {
     try { await this.d.patients.update(p.id, v); this.edit.set(null); this.ui.toast('تم التحديث'); } catch (e) { this.ui.error(e); }
   }
   async remove(p: Patient) {
-    if (!(await this.ui.confirm('حذف ملف المريض ' + p.name + ' وكل ما يتبعه (زيارات، روشتات، فواتير، مواعيد)؟', 'حذف نهائي', true))) return;
+    if (!(await this.ui.confirm('حذف ملف المريض ' + p.name + ' مع مواعيده وزياراته وروشتاته؟ الفواتير والمدفوعات لا تُحذف مع الملف؛ إن كانت له فاتورة يُرفض الحذف.', 'حذف نهائي', true))) return;
     try { await this.d.deletePatient(p.id); this.ui.toast('تم حذف ملف المريض'); this.router.navigate(['/patients']); }
     catch (e) { this.ui.error(e); }
   }
