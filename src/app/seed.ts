@@ -1,4 +1,4 @@
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from './core/firebase';
 import { dayKey, round2 } from './core/fmt';
 import { Coll } from './core/store';
@@ -149,21 +149,29 @@ export async function seedDemo(d: Data, byName: string) {
     { id: 'inv-2', no: 2, pt: 'pt-2', dr: 'dr-3', days: 1, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }], discount: 25, paid: 100 },
     { id: 'inv-3', no: 3, pt: 'pt-6', dr: 'dr-3', days: 2, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }, { name: 'متابعة', qty: 1, price: 100 }], discount: 0, paid: 350 },
   ];
+  // paid and its payment are written in one batch: the rules accept a paid amount only
+  // alongside the payment document that explains it.
+  const invBatch = writeBatch(db);
   for (const inv of invoices) {
     const subtotal = round2(inv.items.reduce((n, i) => n + i.qty * i.price, 0));
     const total = round2(subtotal - inv.discount);
-    await put(d.invoices, inv.id, {
-      no: inv.no, date: day(inv.days), patientId: inv.pt, patientName: patName(inv.pt),
-      doctorId: inv.dr, doctorName: docName(inv.dr), apptId: 'ap-' + inv.no,
-      items: inv.items, subtotal, discount: inv.discount, total, paid: inv.paid, note: '',
-    });
+    const payId = inv.paid > 0 ? 'pay-' + inv.id : '';
     if (inv.paid > 0) {
-      await put(d.payments, 'pay-' + inv.id, {
+      invBatch.set(doc(db, PREFIX + '_payments', payId), {
         invoiceId: inv.id, invoiceNo: inv.no, patientId: inv.pt, patientName: patName(inv.pt),
         amount: inv.paid, method: 'cash', date: day(inv.days), at: at(inv.days, 12), byName,
+        demo, createdAt: at(30, 9), createdBy: 'demo-seed',
       });
     }
+    invBatch.set(doc(db, PREFIX + '_invoices', inv.id), {
+      no: inv.no, date: day(inv.days), patientId: inv.pt, patientName: patName(inv.pt),
+      doctorId: inv.dr, doctorName: docName(inv.dr), apptId: 'ap-' + inv.no,
+      items: inv.items, subtotal, discount: inv.discount, total, paid: inv.paid,
+      lastMovementId: payId, lastMovementKind: 'payment', note: '',
+      demo, createdAt: at(30, 9), createdBy: 'demo-seed',
+    });
   }
+  await invBatch.commit();
 
   await setDoc(doc(db, PREFIX + '_meta', 'counters'), { patient: 6, rx: 2, invoice: 3 }, { merge: true });
   return PATIENTS.length;

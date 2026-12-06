@@ -138,12 +138,13 @@ export class Data {
     const m = this.me(), st = new Date();
     const b = writeBatch(db);
     const iid = this.invoices.newId();
+    const payId = v.paid > 0 ? this.payments.newId() : '';
     b.set(this.ref('invoices', iid), {
       no, date: dayKey(st), patientId: v.patient.id, patientName: v.patient.name, doctorId: v.doctor?.id ?? '', doctorName: v.doctor?.name ?? '',
-      apptId: v.apptId, items: v.items, subtotal, discount: v.discount, total, paid: v.paid, note: v.note, createdAt: st.toISOString(), createdBy: m.id,
+      apptId: v.apptId, items: v.items, subtotal, discount: v.discount, total, paid: v.paid, lastMovementId: payId, note: v.note, createdAt: st.toISOString(), createdBy: m.id,
     });
     if (v.paid > 0) {
-      b.set(this.ref('payments', this.payments.newId()), {
+      b.set(this.ref('payments', payId), {
         invoiceId: iid, invoiceNo: no, patientId: v.patient.id, patientName: v.patient.name, amount: v.paid, method: v.method,
         date: dayKey(st), at: st.toISOString(), byName: m.name, createdAt: st.toISOString(), createdBy: m.id,
       });
@@ -155,11 +156,12 @@ export class Data {
   async pay(inv: Invoice, amount: number, method: string) {
     const m = this.me(), st = new Date();
     const b = writeBatch(db);
-    b.set(this.ref('payments', this.payments.newId()), {
+    const payId = this.payments.newId();
+    b.set(this.ref('payments', payId), {
       invoiceId: inv.id, invoiceNo: inv.no, patientId: inv.patientId, patientName: inv.patientName, amount, method,
       date: dayKey(st), at: st.toISOString(), byName: m.name, createdAt: st.toISOString(), createdBy: m.id,
     });
-    b.update(this.ref('invoices', inv.id), { paid: increment(amount), updatedAt: st.toISOString() });
+    b.update(this.ref('invoices', inv.id), { paid: increment(amount), updatedAt: st.toISOString(), lastMovementId: payId, lastMovementKind: 'payment' });
     await b.commit();
   }
 }
