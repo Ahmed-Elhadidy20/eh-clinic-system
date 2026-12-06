@@ -8,7 +8,11 @@ import { db, fbAuth, secondaryAuth } from './firebase';
 import { Coll } from './store';
 import { ADMIN_EMAIL, DEFAULT_ROLES, PREFIX, USER_DOMAIN } from '../meta';
 
-export interface Profile { uid: string; name: string; email: string; username?: string; role: string; active: boolean; phone?: string }
+export interface Profile {
+  uid: string; name: string; email: string; username?: string; role: string; active: boolean; phone?: string;
+  /** سجل الطبيب المرتبط بهذا الحساب في clinicsys_doctors. بدونه لا يرى الطبيب أي بيانات (تشترطه القواعد). */
+  doctorId?: string;
+}
 export type AuthState = 'loading' | 'out' | 'noprofile' | 'inactive' | 'in';
 
 export function authMessage(e: unknown): string {
@@ -33,6 +37,11 @@ export class Auth {
   readonly state = signal<AuthState>('loading');
   readonly profile = signal<Profile | null>(null);
   readonly perms = signal<string[]>([]);
+  /** صحيح بعد خروج تلقائي بسبب عدم النشاط، حتى تعرض شاشة الدخول السبب. */
+  readonly expired = signal(false);
+  /** دقائق عدم النشاط قبل إنهاء الجلسة تلقائياً. */
+  readonly idleMinutes = 60;
+  private lastActive = Date.now();
   private unsubProfile?: Unsubscribe;
   private unsubRole?: Unsubscribe;
   private waiters: (() => void)[] = [];
@@ -40,6 +49,22 @@ export class Auth {
   constructor() {
     Coll.can = (p) => this.can(p);
     onAuthStateChanged(fbAuth, (u) => this.onUser(u));
+    this.watchIdle();
+  }
+
+  /** إنهاء الجلسة تلقائياً بعد فترة عدم نشاط: جهاز استقبال مفتوح لا يبقى مسجّلاً للأبد. */
+  private watchIdle() {
+    if (typeof window === 'undefined') return;
+    const bump = () => { this.lastActive = Date.now(); };
+    for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) window.addEventListener(ev, bump, { passive: true });
+    setInterval(() => {
+      if (!fbAuth.currentUser) { this.lastActive = Date.now(); return; }
+      if (Date.now() - this.lastActive > this.idleMinutes * 60_000) {
+        this.lastActive = Date.now();
+        this.expired.set(true);
+        void signOut(fbAuth);
+      }
+    }, 60_000);
   }
 
   get isAdmin() { return this.profile()?.role === 'admin'; }
@@ -102,6 +127,7 @@ export class Auth {
 
   /** Accepts an email or a bare username. Usernames map to an internal, non-mailbox address. */
   login(id: string, password: string) {
+    this.expired.set(false);
     const v = id.trim();
     return signInWithEmailAndPassword(fbAuth, v.includes('@') ? v : `${v.toLowerCase()}@${USER_DOMAIN}`, password);
   }
@@ -117,7 +143,7 @@ export class Auth {
   }
 
   /** Admin creates a login for a staff member; the admin stays signed in. */
-  async createUser(v: { name: string; username?: string; email?: string; password: string; role: string; phone?: string }) {
+  async createUser(v: { name: string; username?: string; email?: string; password: string; role: string; phone?: string; doctorId?: string }) {
     const uname = (v.username ?? '').trim().toLowerCase();
     const email = (v.email ?? '').trim() || `${uname}@${USER_DOMAIN}`;
     if (uname && !/^[a-z0-9._-]{3,24}$/.test(uname)) throw new Error('اسم المستخدم: 3 إلى 24 حرفاً إنجليزياً أو رقماً بدون مسافات');
@@ -127,6 +153,7 @@ export class Auth {
     try {
       await setDoc(doc(db, `${PREFIX}_users`, cred.user.uid), {
         name: v.name, email, username: uname || null, role: v.role, active: true, phone: v.phone ?? '',
+        doctorId: v.doctorId ?? '',
         createdAt: new Date().toISOString(),
       });
     } finally { await signOut(sa); }
