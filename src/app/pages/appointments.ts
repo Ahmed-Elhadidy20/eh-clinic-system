@@ -48,6 +48,12 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
   `,
 })
 export class Appointments {
+  async del(a: Appt) {
+    const linked = this.d.visits.items().some((v) => v.apptId === a.id) || this.d.invoices.items().some((i) => i.apptId === a.id);
+    if (linked) return this.ui.error('لا يمكن حذف موعد له كشف أو فاتورة مسجلة. ألغِه بدل حذفه.');
+    if (!(await this.ui.confirm('حذف الموعد؟', 'حذف', true))) return;
+    try { await this.d.appts.remove(a.id); this.ui.toast('تم حذف الموعد'); } catch (e) { this.ui.error(e); }
+  }
   protected d = inject(Data);
   protected auth = inject(Auth);
   private ui = inject(Ui);
@@ -80,6 +86,7 @@ export class Appointments {
       ...(this.auth.can('billing.edit') ? [{ label: 'فاتورة', icon: '🧾', show: (a: Appt) => a.status !== 'cancelled' && !this.d.invoices.items().some((i) => i.apptId === a.id), run: (a: Appt) => this.inv.set(a) }] : []),
       ...(edit ? [
         { label: 'لم يحضر', icon: '🚫', show: (a: Appt) => a.status === 'booked' || a.status === 'arrived', run: (a: Appt) => this.setStatus(a, 'noshow') },
+        { label: 'حذف', icon: '🗑', kind: 'danger' as const, run: (a: Appt) => this.del(a) },
         { label: 'إلغاء', icon: '✖', kind: 'danger' as const, show: (a: Appt) => a.status === 'booked' || a.status === 'arrived', run: (a: Appt) => this.cancel(a) },
       ] : []),
     ];
