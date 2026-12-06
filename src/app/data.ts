@@ -67,13 +67,15 @@ export class Data {
   });
   /** معرّف الطبيب الذي تُقيَّد به الشاشات، أو '' لمن لا يُقيَّد (المدير أو حساب غير مرتبط بطبيب). */
   readonly scopeDoctorId = computed(() => this.myDoctor()?.id ?? '');
+  /** كل معرّفات الطبيب المقبولة في السجلات: معرّف سجله، ومعرّف حساب الدخول (سجلات قديمة كُتبت قبل الربط). */
+  readonly scopeDoctorIds = computed<Set<string>>(() => { const m = this.myDoctor(); return new Set(m ? [m.id, ...(m.uid ? [m.uid] : [])] : []); });
   /** مرضى الطبيب الحالي: كل من له معه موعد أو زيارة. */
   readonly myPatientIds = computed<Set<string>>(() => {
     const id = this.scopeDoctorId();
     const s = new Set<string>();
     if (!id) return s;
     for (const a of this.appts.items()) if (a.doctorId === id) s.add(a.patientId);
-    for (const v of this.visits.items()) if (v.doctorId === id) s.add(v.patientId);
+    for (const v of this.visits.items()) if (this.scopeDoctorIds().has(v.doctorId)) s.add(v.patientId);
     return s;
   });
 
