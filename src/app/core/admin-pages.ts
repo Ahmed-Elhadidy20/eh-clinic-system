@@ -4,6 +4,7 @@ import { Coll } from './store';
 import { AppForm, AppTable, Modal, Ui, type Col, type Field, type RowAction } from './ui';
 import { DEFAULT_ROLES, PERMS, PREFIX, ROLE_LABELS, USER_DOMAIN } from '../meta';
 import { dateAr } from './fmt';
+import { Data } from '../data';
 import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -31,6 +32,7 @@ interface UserRow extends Profile { id: string; createdAt?: string }
 export class UsersPage {
   protected auth = inject(Auth);
   private ui = inject(Ui);
+  private data = inject(Data);
   private users = new Coll<UserRow>(`${PREFIX}_users`, 'users.view');
   private roles = new Coll<Role>(`${PREFIX}_roles`, '');
   constructor() { this.auth.usernameTaken = (u) => this.users.items().some((x) => (x.username ?? '').toLowerCase() === u); }
@@ -43,6 +45,7 @@ export class UsersPage {
     { label: 'البريد', val: (r) => this.isUserOnly(r) ? '—' : r.email, cls: 'ltr' },
     { label: 'الهاتف', val: (r) => r.phone ?? '' },
     { label: 'الدور', val: (r) => this.roleName(r.role) },
+    { label: 'الطبيب المرتبط', val: (r) => (r.doctorId ? this.data.doctors.get(r.doctorId)?.name ?? r.doctorId : '—') },
     { label: 'الحالة', badge: (r) => (r.active ? { t: 'نشط', k: 'success' } : { t: 'موقوف', k: 'danger' }) },
     { label: 'أضيف في', val: (r) => dateAr(r.createdAt) },
   ];
@@ -62,6 +65,11 @@ export class UsersPage {
       { key: 'email', label: 'البريد الإلكتروني (اختياري)', type: 'text', required: false, readonly: !isNew, full: true, hint: 'اتركه فارغاً لموظف باسم مستخدم فقط.' },
       ...(isNew ? [{ key: 'password', label: 'كلمة المرور المبدئية', type: 'password' as const, required: true, minLen: 6, full: true, hint: '6 أحرف على الأقل. يستطيع المستخدم تغييرها بعد الدخول.' }] : []),
       { key: 'role', label: 'الدور', type: 'select', required: true, options: this.roleOptions(), full: true },
+      {
+        key: 'doctorId', label: 'سجل الطبيب المرتبط (لحساب طبيب)', type: 'select', full: true,
+        options: [{ v: '', l: '— بدون ربط —' }, ...this.data.doctors.items().map((x) => ({ v: x.id, l: x.name + ' — ' + x.specialty }))],
+        hint: 'بدون ربط يفتح الطبيب النظام ولا يرى أي مريض أو موعد. اربط كل حساب طبيب بسجله.',
+      },
     ];
   });
   private roleOptions() { return this.roles.items().map((r) => ({ v: r.id, l: r.name })); }
@@ -73,7 +81,7 @@ export class UsersPage {
       const cur = this.form()!;
       if (cur['id']) {
         if (cur['uid'] === this.auth.profile()?.uid && v['role'] !== 'admin' && this.auth.isAdmin) throw new Error('لا يمكنك إزالة صلاحية المدير عن نفسك');
-        await this.users.update(cur['id'], { name: v['name'], phone: v['phone'], role: v['role'] });
+        await this.users.update(cur['id'], { name: v['name'], phone: v['phone'], role: v['role'], doctorId: v['doctorId'] ?? '' });
       } else {
         await this.auth.createUser(v as any);
       }
