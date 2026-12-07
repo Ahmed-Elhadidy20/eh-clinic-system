@@ -1,5 +1,5 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { arrayUnion, doc, increment, runTransaction, writeBatch } from 'firebase/firestore';
+import { addDoc, arrayUnion, collection, doc, increment, runTransaction, writeBatch } from 'firebase/firestore';
 import { Auth } from './core/auth';
 import { db } from './core/firebase';
 import { dayKey, num, round2, sumBy } from './core/fmt';
@@ -232,6 +232,7 @@ export class Data {
       }
       return n;
     });
+    void addDoc(collection(db, 'clinicsys_audit'), { at: st.toISOString(), byId: m.id, byName: m.name, action: 'create', entity: 'clinicsys_invoices', entityId: iid, details: { no, total, paid: v.paid } }).catch(() => undefined);
     return { id: iid, no };
   }
 
