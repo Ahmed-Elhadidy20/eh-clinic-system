@@ -1,4 +1,4 @@
-import { doc, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from './core/firebase';
 import { dayKey, round2 } from './core/fmt';
 import { Coll } from './core/store';
@@ -182,7 +182,24 @@ export async function seedDemo(d: Data, byName: string) {
   }
   await invBatch.commit();
 
-  await setDoc(doc(db, PREFIX + '_meta', 'counters'), { patient: 6, rx: 2, invoice: 3 }, { merge: true });
+  // الأرقام تكمل من أكبر رقم موجود فعلاً، مش من رقم ثابت: الديمو يفضل 1..3، وأي سجل حقيقي
+  // اتكتب قبل إعادة الضبط بيفضل رقمه واللي بعده يكمل من غيره (مفيش تكرار أرقام فواتير).
+  const counters: Record<string, number> = { patient: 6, rx: 2, invoice: 3 };
+  const maxNo = (docs: { data: () => Record<string, unknown> }[], field: string, floor: number) =>
+    docs.reduce((m, x) => Math.max(m, Number(x.data()[field]) || 0), floor);
+  try {
+    const [inv, rx, pts] = await Promise.all([
+      getDocs(collection(db, PREFIX + '_invoices')),
+      getDocs(collection(db, PREFIX + '_prescriptions')),
+      getDocs(collection(db, PREFIX + '_patients')),
+    ]);
+    counters['invoice'] = maxNo(inv.docs, 'no', counters['invoice']);
+    counters['rx'] = maxNo(rx.docs, 'no', counters['rx']);
+    counters['patient'] = maxNo(pts.docs, 'fileNo', counters['patient']);
+  } catch {
+    // القراءة اترفضت أو النت قطع: أرقام الديمو كافية والعداد هيكمل منها
+  }
+  await setDoc(doc(db, PREFIX + '_meta', 'counters'), counters, { merge: true });
   return PATIENTS.length;
 }
 
