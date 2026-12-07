@@ -74,7 +74,19 @@ export class Billing {
   protected acts = computed<RowAction<Invoice>[]>(() => [
     ...(this.auth.can('payments.take') ? [{ label: 'تحصيل', icon: '💵', kind: 'success' as const, show: (i: Invoice) => i.paid < i.total, run: (i: Invoice) => this.pay.set(i) }] : []),
     { label: 'طباعة', icon: '🖨', run: (i: Invoice) => this.print(i) },
+    // الحذف للبيانات التجريبية فقط (تشترطه قواعد الأمان: demo == true + settings.edit)
+    { label: 'حذف', icon: '🗑', kind: 'danger' as const, show: (i: Invoice) => (i as any).demo === true && this.auth.can('settings.edit'), run: (i: Invoice) => void this.delDemo(i) },
   ]);
+  /** يمسح فاتورة تجريبية مع مدفوعاتها التجريبية (لا يمس أي سجل حقيقي). */
+  async delDemo(inv: Invoice) {
+    const ok = await this.ui.confirm(`حذف الفاتورة #${inv.no} (${inv.patientName}) ومدفوعاتها التجريبية؟ الحذف للبيانات التجريبية فقط.`, 'حذف الفاتورة', true);
+    if (!ok) return;
+    try {
+      for (const p of this.d.payments.items().filter((x) => x.invoiceId === inv.id && (x as any).demo === true)) await this.d.payments.remove(p.id);
+      await this.d.invoices.remove(inv.id);
+      this.ui.toast('تم حذف الفاتورة التجريبية');
+    } catch (e) { this.ui.error(e); }
+  }
   async doPay(inv: Invoice, v: Record<string, any>) {
     try { await this.d.pay(inv, v['amount'], v['method']); this.pay.set(null); this.ui.toast('تم التحصيل'); } catch (e) { this.ui.error(e); }
   }
