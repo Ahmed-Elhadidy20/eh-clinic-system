@@ -120,7 +120,9 @@ export class Data {
   freeSlots(doctorId: string, date: string, ignoreApptId = ''): string[] {
     const d = this.doctors.get(doctorId); if (!d || !date) return [];
     const [y, m, dd] = date.split('-').map(Number);
-    const sc = d.schedule?.[String(new Date(y, m - 1, dd).getDay())];
+    const dow = String(new Date(y, m - 1, dd).getDay());
+    // جدول غير محفوظ على الطبيب (بيانات قديمة) = الجدول الافتراضي، وإلا الحجز مايلاقيش مواعيد أبداً
+    const sc = d.schedule?.[dow] ?? defaultSchedule()[dow];
     if (!sc?.on) return [];
     const step = d.slotMin || 20;
     const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
