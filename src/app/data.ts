@@ -1,5 +1,5 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { arrayUnion, doc, increment, writeBatch } from 'firebase/firestore';
+import { arrayUnion, doc, increment, runTransaction, writeBatch } from 'firebase/firestore';
 import { Auth } from './core/auth';
 import { db } from './core/firebase';
 import { dayKey, num, round2, sumBy } from './core/fmt';
@@ -206,27 +206,32 @@ export class Data {
     return vid;
   }
 
+  /** فاتورة كاملة داخل معاملة واحدة: الترقيم + الفاتورة + الدفعة الأولى. */
   async createInvoice(v: { patient: Patient; doctor?: Doctor; apptId: string; items: InvItem[]; discount: number; note: string; paid: number; method: string }) {
     const subtotal = round2(sumBy(v.items, (i) => i.qty * i.price));
     const total = round2(subtotal - v.discount);
     if (total < 0) throw new Error('الخصم أكبر من الإجمالي');
     if (v.paid > total) throw new Error('المدفوع أكبر من الإجمالي');
-    const no = await this.meta.next('invoice');
     const m = this.me(), st = new Date();
-    const b = writeBatch(db);
     const iid = this.invoices.newId();
     const payId = v.paid > 0 ? this.payments.newId() : '';
-    b.set(this.ref('invoices', iid), {
-      no, date: dayKey(st), patientId: v.patient.id, patientName: v.patient.name, doctorId: v.doctor?.id ?? '', doctorName: v.doctor?.name ?? '',
-      apptId: v.apptId, items: v.items, subtotal, discount: v.discount, total, paid: v.paid, lastMovementId: payId, note: v.note, createdAt: st.toISOString(), createdBy: m.id,
-    });
-    if (v.paid > 0) {
-      b.set(this.ref('payments', payId), {
-        invoiceId: iid, invoiceNo: no, patientId: v.patient.id, patientName: v.patient.name, amount: v.paid, method: v.method,
-        date: dayKey(st), at: st.toISOString(), byName: m.name, createdAt: st.toISOString(), createdBy: m.id,
+    const counterRef = doc(db, 'clinicsys_meta', 'counters');
+    const no = await runTransaction(db, async (tx) => {
+      const cSnap = await tx.get(counterRef);
+      const n = ((cSnap.data()?.['invoice'] as number) ?? 0) + 1;
+      tx.set(counterRef, { invoice: n }, { merge: true });
+      tx.set(this.ref('invoices', iid), {
+        no: n, date: dayKey(st), patientId: v.patient.id, patientName: v.patient.name, doctorId: v.doctor?.id ?? '', doctorName: v.doctor?.name ?? '',
+        apptId: v.apptId, items: v.items, subtotal, discount: v.discount, total, paid: v.paid, lastMovementId: payId, note: v.note, createdAt: st.toISOString(), createdBy: m.id,
       });
-    }
-    await b.commit();
+      if (v.paid > 0) {
+        tx.set(this.ref('payments', payId), {
+          invoiceId: iid, invoiceNo: n, patientId: v.patient.id, patientName: v.patient.name, amount: v.paid, method: v.method,
+          date: dayKey(st), at: st.toISOString(), byName: m.name, createdAt: st.toISOString(), createdBy: m.id,
+        });
+      }
+      return n;
+    });
     return { id: iid, no };
   }
 
