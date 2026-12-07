@@ -26,11 +26,10 @@ import { Data, type Doctor, type InvItem, type Patient } from '../data';
       </div>
       <h3 style="margin:12px 0 8px">البنود</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <select class="select" style="flex:1;min-width:200px" #sel>
+        <select class="select" style="flex:1;min-width:200px" #sel (change)="addService(sel.value); sel.value = ''">
           <option value="">أضف خدمة من القائمة…</option>
           @for (s of d.services.items(); track s.id) { @if (s.active) { <option [value]="s.id">{{ s.name }} — {{ money(s.price) }}</option> } }
         </select>
-        <button class="btn" type="button" (click)="addService(sel.value); sel.value = ''"><i class="ic ic-plus"></i> خدمة</button>
         <button class="btn" type="button" (click)="addCustom()"><i class="ic ic-plus"></i> بند حر</button>
       </div>
       <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead><tbody>
