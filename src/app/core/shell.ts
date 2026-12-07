@@ -3,7 +3,8 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet, type
 import { filter } from 'rxjs';
 import { Auth, authMessage } from './auth';
 import { AppForm, Modal, Ui, UiHost, type Field } from './ui';
-import { APP_ICON, APP_TITLE, NAV, ROLE_LABELS } from '../meta';
+import { APP_ICON, APP_TITLE, NAV, PREFIX, ROLE_LABELS } from '../meta';
+import { Coll } from './store';
 import { icoClass } from './icons';
 
 /** Route guard: requires the permission in route data (`data: { perm: 'patients.view' }`). */
@@ -114,7 +115,12 @@ export class Shell {
   protected online = signal(navigator.onLine);
   protected pageTitle = signal('');
   protected links = computed(() => NAV.filter((n) => this.auth.can(n.perm)));
-  protected roleLabel = computed(() => ROLE_LABELS[this.auth.profile()?.role ?? ''] ?? this.auth.profile()?.role ?? '');
+  /** الأدوار المخصصة (زي دور العرض التجريبي) اسمها في clinicsys_roles، مش في القايمة الثابتة. */
+  private roles = new Coll<{ id: string; name: string }>(`${PREFIX}_roles`, '');
+  protected roleLabel = computed(() => {
+    const r = this.auth.profile()?.role ?? '';
+    return this.roles.items().find((x) => x.id === r)?.name ?? ROLE_LABELS[r] ?? r;
+  });
   protected pwFields: Field[] = [
     { key: 'cur', label: 'كلمة المرور الحالية', type: 'password', required: true, full: true },
     { key: 'next', label: 'كلمة المرور الجديدة', type: 'password', required: true, minLen: 6, full: true },
