@@ -15,6 +15,7 @@ export const routes: Routes = [
   { path: 'reports', ...g('reports.view'), loadComponent: () => import('./pages/reports').then((m) => m.Reports) },
   { path: 'users', ...g('users.view'), loadComponent: () => import('./core/admin-pages').then((m) => m.UsersPage) },
   { path: 'roles', ...g('users.view'), loadComponent: () => import('./core/admin-pages').then((m) => m.RolesPage) },
+  { path: 'audit', ...g('users.view'), loadComponent: () => import('./pages/audit').then((m) => m.Audit) },
   { path: 'settings', ...g('settings.edit'), loadComponent: () => import('./pages/settings').then((m) => m.Settings) },
   { path: 'denied', component: Denied },
   { path: '**', redirectTo: '' },
