@@ -157,6 +157,11 @@ export async function seedDemo(d: Data, byName: string) {
     { id: 'inv-1', no: 1, pt: 'pt-1', dr: 'dr-1', days: 1, items: [{ name: 'كشف عام', qty: 1, price: 150 }, { name: 'قياس ضغط وسكر', qty: 1, price: 40 }], discount: 0, paid: 190 },
     { id: 'inv-2', no: 2, pt: 'pt-2', dr: 'dr-3', days: 1, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }], discount: 25, paid: 100 },
     { id: 'inv-3', no: 3, pt: 'pt-6', dr: 'dr-3', days: 2, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }, { name: 'متابعة', qty: 1, price: 100 }], discount: 0, paid: 350 },
+    { id: 'inv-4', no: 4, pt: 'pt-3', dr: 'dr-2', days: 4, items: [{ name: 'كشف عام', qty: 1, price: 150 }, { name: 'تطعيم', qty: 1, price: 80 }], discount: 0, paid: 230 },
+    { id: 'inv-5', no: 5, pt: 'pt-4', dr: 'dr-1', days: 6, items: [{ name: 'كشف عام', qty: 1, price: 150 }, { name: 'قياس ضغط وسكر', qty: 1, price: 40 }], discount: 0, paid: 100 },
+    { id: 'inv-6', no: 6, pt: 'pt-5', dr: 'dr-2', days: 9, items: [{ name: 'كشف عام', qty: 1, price: 150 }], discount: 0, paid: 0 },
+    { id: 'inv-7', no: 7, pt: 'pt-6', dr: 'dr-3', days: 13, items: [{ name: 'استشارة تخصصية', qty: 1, price: 250 }, { name: 'غيار جرح', qty: 1, price: 120 }], discount: 20, paid: 350 },
+    { id: 'inv-8', no: 8, pt: 'pt-1', dr: 'dr-1', days: 20, items: [{ name: 'متابعة', qty: 1, price: 100 }, { name: 'قياس ضغط وسكر', qty: 1, price: 40 }], discount: 0, paid: 140 },
   ];
   // paid and its payment are written in one batch: the rules accept a paid amount only
   // alongside the payment document that explains it.
@@ -174,7 +179,7 @@ export async function seedDemo(d: Data, byName: string) {
     }
     invBatch.set(doc(db, PREFIX + '_invoices', inv.id), {
       no: inv.no, date: day(inv.days), patientId: inv.pt, patientName: patName(inv.pt),
-      doctorId: inv.dr, doctorName: docName(inv.dr), apptId: 'ap-' + inv.no,
+      doctorId: inv.dr, doctorName: docName(inv.dr), apptId: inv.no <= 3 ? 'ap-' + inv.no : '',
       items: inv.items, subtotal, discount: inv.discount, total, paid: inv.paid,
       lastMovementId: payId, lastMovementKind: 'payment', note: '',
       demo, createdAt: at(30, 9), createdBy: 'demo-seed',
