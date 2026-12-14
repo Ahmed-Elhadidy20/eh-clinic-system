@@ -5,7 +5,7 @@ import { Meta } from '../core/meta-store';
 import { AppForm, Ui, type Field } from '../core/ui';
 import { clearDemo, demoCount, demoTotal, resetDemo, seedDemo } from '../seed';
 import { shrinkImage } from '../core/img';
-import { backupFileName, cfgSignal, daysSinceLast, downloadCopy, folderPermission, forgetFolder, listCopies, loadCfg, pickFolder, runDeviceBackup, saveCfg, stateSignal, supportsFolder, type BackupSource, type LocalCopy } from '../core/device-backup';
+import { backupFileName, cfgSignal, refreshState, daysSinceLast, downloadCopy, folderPermission, forgetFolder, listCopies, loadCfg, pickFolder, runDeviceBackup, saveCfg, stateSignal, supportsFolder, type BackupSource, type LocalCopy } from '../core/device-backup';
 import { backupAll } from '../core/export';
 
 
@@ -132,6 +132,7 @@ export class Settings {
   protected devPermLabel = computed(() => { const p = this.devPerm(); return p === 'granted' ? 'الإذن شغال' : p === 'prompt' ? 'محتاج إذن جديد' : p === 'denied' ? 'الإذن مرفوض' : 'مافيش فولدر متسجل'; });
   protected devSize = computed(() => { const b = this.devState().lastBytes; return b ? Math.max(1, Math.round(b / 1024)) + ' ك.ب' : ''; });
   private async refreshDev() {
+    refreshState();
     try { this.devPerm.set(await folderPermission()); } catch { this.devPerm.set('none'); }
     this.devCopies.set(await listCopies());
   }
