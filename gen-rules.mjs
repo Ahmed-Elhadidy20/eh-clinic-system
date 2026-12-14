@@ -64,12 +64,19 @@ for (const s of cfg.systems) {
     // أي حساب ليه متجر مسجّل، عشان النظام ما يقفش في الفترة بين النشر والترحيل.
     function member${F}(sid) {
       return ok${F}() && sid is string && sid.size() > 0
-        && (!exists(storeDoc${F}(sid)) ? hasStore${F}() : (request.auth.uid in get(storeDoc${F}(sid)).data.members));
+        && exists(storeDoc${F}(sid)) && (request.auth.uid in get(storeDoc${F}(sid)).data.members);
     }
-    // مستند قديم من غير storeId (قبل الترحيل): مالك النظام أو حساب ليه متجر — والباقي 403.
-    function canDoc${F}(d) { return d.keys().hasAny(['storeId']) ? member${F}(d.storeId) : (isOwner() || hasStore${F}()); }
-    // نفس الفكرة لمستندات طبقة الحساب (مستخدم/دور/إعدادات): مسموح لو المستند مالوش متجر أو إنت عضوه.
-    function sameStoreDoc${F}(d) { return !d.keys().hasAny(['storeId']) || member${F}(d.storeId); }
+    // متجر الحساب من البروفايل — ثابت في الطلب كله، فالمحرك يقدر يثبت إن الاستعلام جوه المتجر.
+    // (استخدام get() على مستند المتجر لكل مستند في القوائم بيعدّي حد الـ10 قراءات ويفتح ثغرة.)
+    function myStore${F}() {
+      return exists(${usersPath}) ? get(${usersPath}).data.get('storeId', '') : '';
+    }
+    // المستند بيخص متجر الحساب؟ القاعدة دي بتتقارن بفلتر storeId اللي العميل بيبعته في كل استعلام.
+    function inStore${F}(d) {
+      return myStore${F}() != '' && d.keys().hasAny(['storeId']) && d.storeId == myStore${F}();
+    }
+    // نفس الفكرة لمستندات طبقة الحساب (مستخدم/دور/إعدادات): لازم تكون من نفس متجر الحساب.
+    function sameStoreDoc${F}(d) { return inStore${F}(d); }
 
     // حد الخصم على السيرفر: الخصم فوق حد المتجر ما بيعديش إلا باعتماد مدير نشط في نفس المتجر.
     // الحد بيتقرأ من ${p}_meta/settings (maxDiscountPercent، افتراضي 10)، والاعتماد لازم يكون uid.
@@ -103,25 +110,25 @@ for (const s of cfg.systems) {
       allow read: if (request.auth != null && request.auth.uid == uid)
         || (can${F}('users.view') && sameStoreDoc${F}(resource.data));
       // The owner signs in for the first time and creates their own admin profile.
-      allow create: if (isAdmin${F}() && request.resource.data.keys().hasAny(['storeId']) && member${F}(request.resource.data.storeId))
+      allow create: if (isAdmin${F}() && inStore${F}(request.resource.data))
         || (request.auth.uid == uid && isOwner() && request.resource.data.role == 'admin'
             && request.resource.data.active == true && request.resource.data.storeId is string);
       allow update: if (isAdmin${F}() || (request.auth.uid == uid && changed(['name', 'phone'])))
         && sameStoreDoc${F}(resource.data)
-        && (!request.resource.data.keys().hasAny(['storeId']) || member${F}(request.resource.data.storeId));
+        && inStore${F}(request.resource.data);
       allow delete: if isAdmin${F}() && sameStoreDoc${F}(resource.data);
     }
     match /${p}_roles/{roleId} {
       allow read: if ok${F}() && sameStoreDoc${F}(resource.data);
       allow create: if (can${F}('users.edit') || (isAdmin${F}() && request.resource.data.system == true))
-        && request.resource.data.keys().hasAny(['storeId']) && member${F}(request.resource.data.storeId);
+        && inStore${F}(request.resource.data);
       allow update, delete: if can${F}('users.edit') && sameStoreDoc${F}(resource.data);
     }
     match /${p}_meta/{docId} {
-      allow read: if ok${F}() && (!resource.data.keys().hasAny(['storeId']) || member${F}(resource.data.storeId));
+      allow read: if ok${F}() && inStore${F}(resource.data);
       // عدّادات الأرقام والإعدادات مستند لكل عيادة (counters_<storeId> / settings_<storeId>).
       allow write: if ((docId == 'counters' || docId.matches('counters_.*')) ? ok${F}() : (can${F}('settings.edit') && docId != 'restore_window'))
-        && request.resource.data.keys().hasAny(['storeId']) && member${F}(request.resource.data.storeId);
+        && inStore${F}(request.resource.data);
     }
     // نافذة استرجاع النسخة الاحتياطية: المدير بس، ١٥ دقيقة كحد أقصى، وما ينفعش تتعدّل بعد ما تتفتح،
     // وبتتقفل بحذفها بعد الاستعادة أو بانتهاء وقتها. كل فتح بيتسجل في سجل التغييرات.
@@ -137,16 +144,16 @@ for (const s of cfg.systems) {
     }
     // مستند المتجر: خريطة الأعضاء. القراءة لأعضائه، والكتابة للمدير فقط.
     match /${p}_stores/{storeId} {
-      allow read: if member${F}(storeId) || isAdmin${F}();
+      // مستند العيادة (خريطة الأعضاء) لأعضائه هو بس — مدير عيادة تانية مالوش دعوة بيه.
+      allow read: if member${F}(storeId) || isOwner();
       allow create: if (isAdmin${F}() || isOwner()) && request.resource.data.members is map;
       allow update, delete: if isAdmin${F}() && member${F}(storeId);
     }
     // سجل التغييرات (audit log): إضافة فقط. أي مستخدم نشط غير الزائر يكتب، والقراءة لمن يدير المستخدمين أو الإعدادات،
     // ومفيش تعديل ولا حذف نهائياً حتى لا يُمحى أثر.
     match /${p}_audit/{id} {
-      allow read: if (can${F}('users.view') || can${F}('settings.edit')) && canDoc${F}(resource.data);
-      allow create: if ok${F}() && role${F}() != 'demo'
-        && request.resource.data.keys().hasAny(['storeId']) && member${F}(request.resource.data.storeId);
+      allow read: if (can${F}('users.view') || can${F}('settings.edit')) && inStore${F}(resource.data);
+      allow create: if ok${F}() && role${F}() != 'demo' && inStore${F}(request.resource.data);
       allow update, delete: if false;
     }
 `;
@@ -206,8 +213,8 @@ for (const s of cfg.systems) {
   const accountLayer = ['users', 'roles', 'meta'];
   for (const [c, r] of Object.entries(s.collections)) {
     const scoped = !accountLayer.includes(c);
-    const docOk = scoped ? ` && canDoc${F}(resource.data)` : '';
-    const newOk = scoped ? ` && request.resource.data.keys().hasAny(['storeId']) && member${F}(request.resource.data.storeId)` : '';
+    const docOk = scoped ? ` && inStore${F}(resource.data)` : '';
+    const newOk = scoped ? ` && inStore${F}(request.resource.data)` : '';
     const lines = [`      allow read: if can${F}(${q(r.view)})${docOk};`];
     if (r.money) {
       const create = r.create && r.create !== 'none'
@@ -218,7 +225,7 @@ for (const s of cfg.systems) {
       if (r.update && r.update !== 'none') upd.push(`(can${F}(${q(r.update)}) && same${F}(${q(r.money.field)}))`);
       for (const l of locks.filter((x) => x.c === c)) upd.push(`(${one(F, l.mv.perm)} && request.resource.data.get('lastMovementKind', '') == ${q(l.mv.kind)} && ${l.fn}(id))`);
       if (r.restoreable) upd.push(`restoreOpen${F}()`);
-      lines.push(upd.length ? `      allow update: if (${upd.join('\n        || ')})${scoped ? ` && canDoc${F}(resource.data) && canDoc${F}(request.resource.data)` : ''};` : '      allow update: if false;');
+      lines.push(upd.length ? `      allow update: if (${upd.join('\n        || ')})${scoped ? ` && inStore${F}(resource.data) && inStore${F}(request.resource.data)` : ''};` : '      allow update: if false;');
     } else {
     lines.push(r.create && r.create !== 'none'
       ? `      allow create: if (${perms(F, r.create)})${newOk}${r.createGuard ? ` && ${r.createGuard}` : ''};`
@@ -227,7 +234,7 @@ for (const s of cfg.systems) {
     if (r.update && r.update !== 'none') upd.push(`can${F}(${q(r.update)})`);
     for (const l of r.limited ?? []) upd.push(`(can${F}(${q(l.perm)}) && changed(${JSON.stringify(l.keys).replace(/"/g, "'")}))`);
     if (r.restoreable) upd.push(`restoreOpen${F}()`);
-    lines.push(upd.length ? `      allow update: if (${upd.join(' || ')})${scoped ? ` && canDoc${F}(resource.data) && canDoc${F}(request.resource.data)` : ''};` : '      allow update: if false;');
+    lines.push(upd.length ? `      allow update: if (${upd.join(' || ')})${scoped ? ` && inStore${F}(resource.data) && inStore${F}(request.resource.data)` : ''};` : '      allow update: if false;');
     }
     // حذف السجلات التجريبية متاح لمن يملك إعدادات النظام، حتى يستطيع العميل تنظيف العرض التجريبي،
     // بينما تبقى السجلات الحقيقية (خصوصاً الفواتير والمدفوعات) غير قابلة للحذف.

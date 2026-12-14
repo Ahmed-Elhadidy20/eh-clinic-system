@@ -6,7 +6,7 @@ import { AppForm, Ui, type Field } from '../core/ui';
 import { clearDemo, demoCount, demoTotal, resetDemo, seedDemo } from '../seed';
 import { shrinkImage } from '../core/img';
 import { backupFileName, cfgSignal, refreshState, daysSinceLast, downloadCopy, folderPermission, forgetFolder, listCopies, loadCfg, pickFolder, runDeviceBackup, saveCfg, stateSignal, supportsFolder, type BackupSource, type LocalCopy } from '../core/device-backup';
-import { backupAll } from '../core/export';
+import { backupAll, backupCounts, closeRestoreWindow, openRestoreWindow, restoreAll, RESTORE_WINDOW_MINUTES, type BackupFile } from '../core/export';
 
 
 @Component({
@@ -77,6 +77,24 @@ import { backupAll } from '../core/export';
     </div>
 
     <div class="card" style="max-width:720px;margin-top:16px">
+      <h3><i class="ic ic-upload"></i> استرجاع نسخة احتياطية</h3>
+      <p class="muted">
+        اختار ملف نسخة (.json) نزلته من «نسخة على الجهاز» أو من تنزيل نسخة. الاسترجاع بيرجّع السجلات اللي في الملف
+        فوق اللي موجود بنفس الرقم، وما بيمسحش أي حاجة تانية. الفواتير والمدفوعات والزيارات محتاجة إذن استرجاع مؤقت
+        ({{ restoreMinutes }} دقيقة) بيتفتح وبيتقفل لوحده.
+      </p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <label class="btn" style="cursor:pointer">اختيار ملف النسخة<input type="file" accept="application/json,.json" style="display:none" (change)="pickRestore($event)" /></label>
+        <button class="btn primary" [disabled]="!restoreFile() || restoreBusy()" (click)="doRestore()">{{ restoreBusy() ? 'جارٍ الاسترجاع…' : 'استرجاع' }}</button>
+      </div>
+      @if (restoreName()) {
+        <p class="muted small" style="margin-top:8px">الملف: {{ restoreName() }} — {{ restoreRows() }} سجل في {{ restoreColls() }} مجموعة{{ restoreAt() ? ' — اتعمل ' + restoreAt() : '' }}</p>
+      }
+      @if (restoreProg(); as rp) { <div class="hint-box" style="margin-top:8px">جارٍ الاسترجاع… {{ rp.done }} من {{ rp.total }} ({{ rp.name }})</div> }
+      @if (restoreResult()) { <div class="hint-box" style="margin-top:8px">{{ restoreResult() }}</div> }
+    </div>
+
+    <div class="card" style="max-width:720px;margin-top:16px">
       <h3><i class="ic ic-flask"></i> بيانات تجريبية</h3>
       <p class="muted">
         بيانات وهمية (أطباء، مرضى، مواعيد، روشتات وفواتير) لعرض النظام على العميل.
@@ -124,6 +142,15 @@ export class Settings {
   protected devState = stateSignal;
   protected devPerm = signal<'granted' | 'prompt' | 'denied' | 'none'>('none');
   protected devBusy = signal(false);
+  protected readonly restoreMinutes = RESTORE_WINDOW_MINUTES;
+  protected restoreFile = signal<BackupFile | null>(null);
+  protected restoreName = signal('');
+  protected restoreBusy = signal(false);
+  protected restoreProg = signal<{ done: number; total: number; name: string } | null>(null);
+  protected restoreResult = signal('');
+  protected restoreRows = computed(() => { const f = this.restoreFile(); return f ? backupCounts(f).reduce((n, c) => n + c.count, 0) : 0; });
+  protected restoreColls = computed(() => { const f = this.restoreFile(); return f ? backupCounts(f).length : 0; });
+  protected restoreAt = computed(() => { const f = this.restoreFile(); return f?.at ? new Date(f.at).toLocaleString('ar-EG') : ''; });
   protected devCopies = signal<LocalCopy[]>([]);
   protected devFolderSupported = supportsFolder();
   protected devLastLabel = computed(() => { const s = this.devState(); return s.lastAt ? new Date(s.lastAt).toLocaleString('ar-EG') : ''; });
@@ -155,6 +182,50 @@ export class Settings {
     await this.refreshDev();
     this.ui.toast('تم إلغاء الفولدر — النسخ هتنزل في التنزيلات');
   }
+  /** اختيار ملف النسخة: بيتقرأ ويتعرض ملخصه قبل ما المدير يضغط استرجاع. */
+  async pickRestore(e: Event) {
+    const inp = e.target as HTMLInputElement;
+    const f = inp.files?.[0];
+    inp.value = '';
+    if (!f) return;
+    this.restoreResult.set('');
+    try {
+      const parsed = JSON.parse(await f.text()) as BackupFile;
+      if (!parsed || !parsed.collections) throw new Error('الملف مش نسخة احتياطية للنظام');
+      this.restoreFile.set(parsed);
+      this.restoreName.set(f.name);
+    } catch (err) {
+      this.restoreFile.set(null); this.restoreName.set('');
+      this.ui.toast('الملف مش نسخة احتياطية صالحة (JSON)', 'err');
+      void err;
+    }
+  }
+
+  /** الاسترجاع: نافذة إذن مؤقتة للقواعد، كتابة الملف، قفل النافذة، وتقرير باللي فشل. */
+  async doRestore() {
+    const f = this.restoreFile();
+    if (!f) return;
+    const p = this.auth.profile();
+    if (!(await this.ui.confirm('استرجاع النسخة هيعدّل السجلات اللي في الملف فوق اللي موجود. تكمل؟', 'استرجاع', true))) return;
+    this.restoreBusy.set(true); this.restoreResult.set('');
+    let win = false;
+    try {
+      await openRestoreWindow({ id: p?.uid ?? '', name: p?.name ?? '' });
+      win = true;
+      const r = await restoreAll(f, (done, total, name) => this.restoreProg.set({ done, total, name }));
+      const okCount = r.written;
+      const failed = r.failed.length ? ' — فشل: ' + r.failed.map((x) => `${x.name} (${x.error})`).join('، ') : '';
+      this.restoreResult.set(`تم استرجاع ${okCount} سجل في ${r.collections} مجموعة${failed}`);
+      this.ui.toast(r.failed.length ? 'الاسترجاع خلص مع أخطاء — شوف التفاصيل' : 'تم الاسترجاع بنجاح', r.failed.length ? 'err' : 'ok');
+    } catch (err) {
+      this.ui.error(err);
+      this.restoreResult.set('الاسترجاع وقف: ' + String((err as Error)?.message ?? err));
+    } finally {
+      if (win) await closeRestoreWindow();
+      this.restoreBusy.set(false); this.restoreProg.set(null);
+    }
+  }
+
   async backupDeviceNow() {
     this.devBusy.set(true);
     try {

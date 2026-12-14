@@ -1,6 +1,7 @@
 import { esc } from './fmt';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, Timestamp, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
+import { currentStore } from './store';
 import { PREFIX } from '../meta';
 // مكتبات التصدير تُحمَّل عند الطلب فقط (import ديناميكي) حتى لا تثقل تحميل التطبيق على الهاتف.
 let xlsxLib: any = null;
@@ -178,10 +179,84 @@ export async function backupAll(onProgress?: (done: number, total: number, name:
   let done = 0;
   for (const name of BACKUP_COLLECTIONS) {
     try {
-      const snap = await getDocs(collection(db, `${PREFIX}_${name}`));
+      // النسخة الاحتياطية للعيادة الحالية بس: القواعد بترفض أي قراءة من غير فلتر المتجر.
+      const scoped = currentStore.id && name !== 'audit' ? [where('storeId', '==', currentStore.id)] : [];
+      const snap = await getDocs(query(collection(db, `${PREFIX}_${name}`), ...scoped));
       collections[name] = snap.docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
     } catch { failed.push(name); }
     onProgress?.(++done, BACKUP_COLLECTIONS.length, name);
   }
   return { app: PREFIX, version: 1, at: new Date().toISOString(), collections, failed };
+}
+
+export function backupCounts(f: BackupFile): { name: string; count: number }[] {
+  return Object.entries(f.collections).map(([name, rows]) => ({ name, count: rows.length }));
+}
+
+/** المجموعات المقفولة عن التعديل في القواعد (سجلات مالية/طبية/تاريخية) — الاسترجاع بيفتح لها نافذة مؤقتة. */
+export const RESTORE_LOCKED = ['invoices', 'payments', 'visits', 'prescriptions', 'patients', 'appointments'];
+export const RESTORE_WINDOW_MINUTES = 15;
+
+/** بتفتح تصريح استرجاع للمدير لمدة محدودة، والقواعد بتسمح في النافذة دي بس بتعديل المجموعات المقفولة. */
+export async function openRestoreWindow(by: { id: string; name: string }) {
+  const now = new Date();
+  const until = new Date(now.getTime() + RESTORE_WINDOW_MINUTES * 60000);
+  try { await deleteDoc(doc(db, `${PREFIX}_meta`, 'restore_window')); } catch { /* مفيش نافذة قديمة */ }
+  await setDoc(doc(db, `${PREFIX}_meta`, 'restore_window'), {
+    at: now.toISOString(), until: Timestamp.fromDate(until), byId: by.id, byName: by.name,
+  });
+  return { at: now, until };
+}
+
+export async function closeRestoreWindow() {
+  try { await deleteDoc(doc(db, `${PREFIX}_meta`, 'restore_window')); } catch { /* بتقفل لوحدها بانتهاء الوقت */ }
+}
+
+/**
+ * الاسترجاع بيكتب المستندات اللي في الملف فوق اللي موجود بنفس الرقم، ومش بيمسح أي حاجة تانية.
+ * كل مجموعة بتتحاول لوحدها: لو القواعد منعت واحدة، الباقي بيكمل والتقرير بيقول إيه اللي فشل.
+ */
+export async function restoreAll(f: BackupFile, onProgress?: (done: number, total: number, name: string) => void) {
+  if (!f || !f.collections || typeof f.collections !== 'object') throw new Error('الملف ليس نسخة احتياطية صالحة');
+  const names = Object.keys(f.collections);
+  let done = 0, written = 0;
+  const failed: { name: string; error: string; rows: number }[] = [];
+  const store = currentStore.id ? { storeId: currentStore.id } : {};
+  for (const name of names) {
+    const rows = f.collections[name] ?? [];
+    try {
+      if (name === 'audit') {
+        // سجل التغييرات إضافة فقط: بنكتب اللي ناقص بس، وما بنلمسش اللي موجود عشان الأثر ما يتمحيش.
+        const have = new Set((await getDocs(query(collection(db, `${PREFIX}_audit`), ...(currentStore.id ? [where('storeId', '==', currentStore.id)] : [])))).docs.map((d) => d.id));
+        const missing = rows.filter((r) => !have.has(r.id));
+        for (let i = 0; i < missing.length; i += 400) {
+          const b = writeBatch(db);
+          for (const r of missing.slice(i, i + 400)) b.set(doc(db, `${PREFIX}_audit`, r.id), r.data);
+          await b.commit();
+          written += Math.min(400, missing.length - i);
+        }
+      } else {
+        for (let i = 0; i < rows.length; i += 400) {
+          const b = writeBatch(db);
+          for (const r of rows.slice(i, i + 400)) b.set(doc(db, `${PREFIX}_${name}`, r.id), { ...r.data, ...store }, { merge: true });
+          await b.commit();
+          written += Math.min(400, rows.length - i);
+        }
+      }
+    } catch (e) {
+      const msg = String((e as { message?: string })?.message ?? e);
+      failed.push({ name, error: msg.includes('permission') ? 'القواعد منعت التعديل' : msg, rows: rows.length });
+    }
+    onProgress?.(++done, names.length, name);
+  }
+  return { collections: names.length, written, failed };
+}
+
+export function downloadText(name: string, text: string, type = 'application/json') {
+  const blob = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
 }
