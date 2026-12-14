@@ -4,6 +4,7 @@ import { Denied, homeGuard, permGuard } from './core/shell';
 const g = (perm: string) => ({ canActivate: [permGuard], data: { perm } });
 export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
+  { path: 'welcome', loadComponent: () => import('./pages/landing').then((m) => m.Landing) },
   { path: 'home', loadComponent: () => import('./pages/home').then((m) => m.Home) },
   { path: 'appointments', ...g('appointments.view'), loadComponent: () => import('./pages/appointments').then((m) => m.Appointments) },
   { path: 'patients', ...g('patients.view'), loadComponent: () => import('./pages/patients').then((m) => m.Patients) },

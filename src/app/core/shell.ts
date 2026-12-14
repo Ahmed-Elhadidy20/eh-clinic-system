@@ -6,6 +6,7 @@ import { AppForm, Modal, Ui, UiHost, type Field } from './ui';
 import { APP_ICON, APP_TITLE, NAV, PREFIX, ROLE_LABELS } from '../meta';
 import { Coll } from './store';
 import { icoClass } from './icons';
+import { Landing } from '../pages/landing';
 import { startDeviceBackupTimer } from './device-backup';
 import { backupAll } from './export';
 
@@ -47,6 +48,7 @@ export const homeGuard: CanActivateFn = async () => {
           <button class="link" (click)="mode.set('login')">العودة لتسجيل الدخول</button>
         }
         @if (msg()) { <p class="notice" [class.err]="isErr()">{{ msg() }}</p> }
+        <a class="link" href="#/welcome" style="display:block;margin-top:8px">تعرّف على النظام والأسعار</a>
       </div>
     </div>
   `,
@@ -163,14 +165,21 @@ export class Denied {}
 
 @Component({
   selector: 'app-root',
-  imports: [LoginPage, Shell, UiHost],
+  imports: [LoginPage, Shell, UiHost, Landing],
   template: `
     @switch (auth.state()) {
       @case ('loading') { <div class="splash"><div class="spinner"></div></div> }
       @case ('in') { <app-shell /> }
-      @default { <app-login /> }
+      @default { @if (welcome()) { <app-clinic-landing /> } @else { <app-login /> } }
     }
     <ui-host />
   `,
 })
-export class App { protected auth = inject(Auth); }
+export class App {
+  protected auth = inject(Auth);
+  /** صفحة الهبوط مستقلة عن النظام: بتظهر على #/welcome حتى قبل الدخول. */
+  protected welcome = signal(typeof location !== 'undefined' && location.hash.startsWith('#/welcome'));
+  constructor() {
+    addEventListener('hashchange', () => this.welcome.set(location.hash.startsWith('#/welcome')));
+  }
+}
