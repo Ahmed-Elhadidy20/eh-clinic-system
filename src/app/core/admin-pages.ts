@@ -6,6 +6,7 @@ import { DEFAULT_ROLES, PERMS, PREFIX, ROLE_LABELS, USER_DOMAIN } from '../meta'
 import { dateAr } from './fmt';
 import { Data } from '../data';
 import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { storeFields } from './store';
 import { db } from './firebase';
 
 interface Role { id: string; name: string; perms: string[]; system?: boolean }
@@ -195,7 +196,7 @@ export class RolesPage {
   async save() {
     const e = this.edit()!;
     const id = e.id === '_new' ? 'r' + Date.now().toString(36) : e.id;
-    await setDoc(doc(db, `${PREFIX}_roles`, id), { name: e.name, perms: e.perms, system: e.system ?? false });
+    await setDoc(doc(db, `${PREFIX}_roles`, id), { name: e.name, perms: e.perms, system: e.system ?? false, ...storeFields() });
     this.edit.set(null); this.ui.toast('تم حفظ الدور');
   }
   async remove(r: Role) {

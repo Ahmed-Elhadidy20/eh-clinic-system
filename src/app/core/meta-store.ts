@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { doc, onSnapshot, runTransaction, setDoc, type Unsubscribe } from 'firebase/firestore';
 import { db } from './firebase';
-import { Coll } from './store';
+import { Coll, currentStore, storeFields } from './store';
 import { ORG_KEY, PREFIX, SETTINGS_DEFAULTS } from '../meta';
 import { OrgName } from './export';
 
@@ -18,23 +18,26 @@ export class Meta {
     }, 400);
     void poll;
   }
+  /** مستند الإعدادات بيتخص كل عيادة لوحدها، عشان عيادتين في نفس المشروع مايشوفوش إعدادات بعض. */
+  private get settingsId() { return 'settings_' + (currentStore.id || 'default'); }
+  private get countersId() { return 'counters_' + (currentStore.id || 'default'); }
   private start() {
-    this.unsub = onSnapshot(doc(db, `${PREFIX}_meta`, 'settings'), (s) => {
+    this.unsub = onSnapshot(doc(db, `${PREFIX}_meta`, this.settingsId), (s) => {
       const v = { ...SETTINGS_DEFAULTS, ...(s.data() ?? {}) };
       this.settings.set(v);
       OrgName.value = String(v[ORG_KEY] ?? '');
     }, () => undefined);
   }
   get<T = any>(k: string): T { return this.settings()[k] as T; }
-  save(v: Record<string, any>) { return setDoc(doc(db, `${PREFIX}_meta`, 'settings'), v, { merge: true }); }
+  save(v: Record<string, any>) { return setDoc(doc(db, `${PREFIX}_meta`, this.settingsId), { ...v, ...storeFields() }, { merge: true }); }
 
   /** Atomically take the next number of a named sequence. Needs a connection. */
   next(seq: string): Promise<number> {
-    const ref = doc(db, `${PREFIX}_meta`, 'counters');
+    const ref = doc(db, `${PREFIX}_meta`, this.countersId);
     return runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       const n = ((snap.data()?.[seq] as number) ?? 0) + 1;
-      tx.set(ref, { [seq]: n }, { merge: true });
+      tx.set(ref, { [seq]: n, ...storeFields() }, { merge: true });
       return n;
     });
   }

@@ -1,7 +1,7 @@
 import { collection, doc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from './core/firebase';
 import { dayKey, round2 } from './core/fmt';
-import { Coll } from './core/store';
+import { Coll, currentStore, storeFields } from './core/store';
 import { Data, defaultSchedule, type RxItem } from './data';
 import { PREFIX } from './meta';
 
@@ -204,7 +204,7 @@ export async function seedDemo(d: Data, byName: string) {
   } catch {
     // القراءة اترفضت أو النت قطع: أرقام الديمو كافية والعداد هيكمل منها
   }
-  await setDoc(doc(db, PREFIX + '_meta', 'counters'), counters, { merge: true });
+  await setDoc(doc(db, PREFIX + '_meta', 'counters_' + (currentStore.id || 'default')), { ...counters, ...storeFields() }, { merge: true });
   return PATIENTS.length;
 }
 

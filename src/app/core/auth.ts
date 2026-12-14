@@ -5,13 +5,16 @@ import {
 } from 'firebase/auth';
 import { doc, onSnapshot, setDoc, writeBatch, type Unsubscribe } from 'firebase/firestore';
 import { db, fbAuth, secondaryAuth } from './firebase';
-import { Coll, whoami } from './store';
+import { Coll, currentStore, whoami } from './store';
+import { STORE_ID, addStoreMember } from './isolation';
 import { ADMIN_EMAIL, DEFAULT_ROLES, PREFIX, USER_DOMAIN } from '../meta';
 
 export interface Profile {
   uid: string; name: string; email: string; username?: string; role: string; active: boolean; phone?: string;
   /** سجل الطبيب المرتبط بهذا الحساب في clinicsys_doctors. بدونه لا يرى الطبيب أي بيانات (تشترطه القواعد). */
   doctorId?: string;
+  /** العيادة اللي الحساب عضو فيها. القواعد بتشترطها لكل قراءة وكتابة. */
+  storeId?: string;
 }
 export type AuthState = 'loading' | 'out' | 'noprofile' | 'inactive' | 'in';
 
@@ -96,6 +99,7 @@ export class Auth {
         }
         const p = { ...(snap.data() as Omit<Profile, 'uid'>), uid: u.uid } as Profile;
         this.profile.set(p); whoami.id = p.uid; whoami.name = p.name;
+        currentStore.id = p.storeId || currentStore.id;
         if (!p.active) { this.set('inactive'); Coll.setReady(false); return; }
         this.unsubRole?.();
         if (p.role === 'admin') { this.set('in'); Coll.setReady(true); return; }
@@ -117,11 +121,17 @@ export class Auth {
   private async bootstrapAdmin(u: User) {
     const b = writeBatch(db);
     b.set(doc(db, `${PREFIX}_users`, u.uid), {
-      name: u.displayName || 'المدير', email: u.email, role: 'admin', active: true, createdAt: new Date().toISOString(),
+      name: u.displayName || 'المدير', email: u.email, role: 'admin', active: true, storeId: STORE_ID,
+      createdAt: new Date().toISOString(),
     });
     for (const [id, r] of Object.entries(DEFAULT_ROLES)) {
-      b.set(doc(db, `${PREFIX}_roles`, id), { name: r.name, perms: r.perms, system: true });
+      b.set(doc(db, `${PREFIX}_roles`, id), { name: r.name, perms: r.perms, system: true, storeId: STORE_ID });
     }
+    // مستند العيادة بخريطة الأعضاء: القواعد بتقراه لتحدد مين يشوف بيانات العيادة.
+    b.set(doc(db, `${PREFIX}_stores`, STORE_ID), {
+      name: 'عيادتي', members: { [u.uid]: 'admin' }, ownerId: u.uid, ownerName: u.displayName || 'المدير',
+      at: new Date().toISOString(), storeId: STORE_ID,
+    });
     await b.commit();
   }
 
@@ -162,8 +172,10 @@ export class Auth {
       await setDoc(doc(db, `${PREFIX}_users`, cred.user.uid), {
         name: v.name, email, username: uname || null, role: v.role, active: true, phone: v.phone ?? '',
         doctorId: v.doctorId ?? '',
+        storeId: currentStore.id || STORE_ID,
         createdAt: new Date().toISOString(),
       });
+      await addStoreMember(cred.user.uid, v.role);
     } finally { await signOut(sa); }
   }
   /** Set by the users page so createUser can refuse a duplicate username. */

@@ -9,6 +9,17 @@ export interface Base { id: string; createdAt?: string; createdBy?: string; upda
 /** مين اللي بيكتب: بيتظبط من Auth بعد تحميل الملف الشخصي، عشان سجل التغييرات يكتب الاسم مش الـ uid بس. */
 export const whoami = { id: '', name: '' };
 
+/**
+ * العيادة الحالية: معرّف العميل اللي كل مستند بيخصه. بيتظبط من الملف الشخصي بعد الدخول،
+ * وكل استعلام وكل كتابة بياخدوه معاهم — والقواعد على السيرفر بترفض أي حاجة خارجه.
+ */
+export const currentStore = { id: '', name: '' };
+
+/** حقول المتجر اللي بتتضاف على كل كتابة (سجل التغييرات مستقل ومفيهوش متجر). */
+export function storeFields(): { storeId?: string } {
+  return currentStore.id ? { storeId: currentStore.id } : {};
+}
+
 /** A query constraint the signed-in account must apply. `null` from a scope means "may not query at all". */
 export type Where = { field: string; op: '==' | 'array-contains' | 'in'; value: string };
 
@@ -52,6 +63,8 @@ export class Coll<T extends Base> {
   /** Query constraints for the current account, or null when it may not query this collection. */
   private constraints(): QueryConstraint[] | null {
     const out: QueryConstraint[] = [];
+    // فلتر العيادة أول حاجة: من غيره القواعد بترفض الاستعلام كله.
+    if (currentStore.id) out.push(where('storeId', '==', currentStore.id));
     if (this.scope) {
       const w = this.scope();
       if (w === null) return null;
@@ -94,22 +107,22 @@ export class Coll<T extends Base> {
   ref(id: string) { return doc(db, this.name, id); }
 
   async add(data: Omit<T, 'id'> | Record<string, unknown>, id = this.newId()) {
-    await settle(setDoc(this.ref(id), { ...data, createdAt: new Date().toISOString(), createdBy: fbAuth.currentUser?.uid ?? '' }));
+    await settle(setDoc(this.ref(id), { ...data, ...storeFields(), createdAt: new Date().toISOString(), createdBy: fbAuth.currentUser?.uid ?? '' }));
     this.log('create', id);
     return id;
   }
   async set(id: string, data: Record<string, unknown>) {
-    await settle(setDoc(this.ref(id), data, { merge: true }));    this.log('update', id);
+    await settle(setDoc(this.ref(id), { ...data, ...storeFields() }, { merge: true }));    this.log('update', id);
   }
   async update(id: string, patch: Record<string, unknown>) {
-    await settle(updateDoc(this.ref(id), { ...patch, updatedAt: new Date().toISOString() }));    this.log('update', id);
+    await settle(updateDoc(this.ref(id), { ...patch, ...storeFields(), updatedAt: new Date().toISOString() }));    this.log('update', id);
   }
   async remove(id: string) { await settle(deleteDoc(this.ref(id))); this.log('delete', id); }
   /** سجل التغييرات: بيتكتب بعد نجاح العملية، وفشله ما يفشّلش العملية نفسها. */
   private log(action: string, id: string, details: Record<string, unknown> = {}) {
     if (!whoami.id) return;
     const audit = this.name.split('_')[0] + '_audit';
-    void addDoc(collection(db, audit), { at: new Date().toISOString(), byId: whoami.id, byName: whoami.name, action, entity: this.name, entityId: id, details }).catch(() => undefined);
+    void addDoc(collection(db, audit), { ...storeFields(), at: new Date().toISOString(), byId: whoami.id, byName: whoami.name, action, entity: this.name, entityId: id, details }).catch(() => undefined);
   }
   /** كل مستندات المجموعة مع بياناتها، بغض النظر عن نافذة التاريخ المحمّلة في الشاشة. */
   async allDocs(): Promise<{ id: string; data: any }[]> {

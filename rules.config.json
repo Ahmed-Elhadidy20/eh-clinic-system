@@ -150,13 +150,16 @@
                 "updatedAt"
               ]
             }
-          ]
+          ],
+          "restoreable": true,
+          "createGuard": "discountOkP(request.resource.data)"
         },
         "returns": {
           "view": "sales.view",
           "create": "returns.create",
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
         },
         "purchases": {
           "view": "purchases.view",
@@ -173,7 +176,8 @@
             "purchases.edit"
           ],
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
         },
         "shifts": {
           "view": "shifts.manage",
@@ -185,25 +189,35 @@
           "view": "shifts.manage",
           "create": "cash.move",
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
         },
         "cust_payments": {
           "view": "customers.view",
           "create": "customers.pay",
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
         },
         "balance_moves": {
           "view": "customers.view",
           "create": "@admin",
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
         },
         "supp_payments": {
           "view": "purchases.view",
           "create": "purchases.edit",
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
+        },
+        "expenses": {
+          "view": "expenses.manage",
+          "create": "expenses.manage",
+          "update": "expenses.manage",
+          "delete": "expenses.manage"
         }
       }
     },
@@ -226,7 +240,8 @@
           "view": "patients.view",
           "create": "patients.edit",
           "update": "patients.edit",
-          "delete": "patients.edit"
+          "delete": "patients.edit",
+          "restoreable": true
         },
         "appointments": {
           "view": "appointments.view",
@@ -242,19 +257,22 @@
                 "updatedAt"
               ]
             }
-          ]
+          ],
+          "restoreable": true
         },
         "visits": {
           "view": "medical.view",
           "create": "medical.edit",
           "update": "medical.edit",
-          "delete": "medical.edit"
+          "delete": "medical.edit",
+          "restoreable": true
         },
         "prescriptions": {
           "view": "medical.view",
           "create": "medical.edit",
           "update": "medical.edit",
-          "delete": "medical.edit"
+          "delete": "medical.edit",
+          "restoreable": true
         },
         "invoices": {
           "view": "billing.view",
@@ -274,13 +292,15 @@
                 "sign": 1
               }
             ]
-          }
+          },
+          "restoreable": true
         },
         "payments": {
           "view": "billing.view",
           "create": "payments.take",
           "update": "none",
-          "delete": "none"
+          "delete": "none",
+          "restoreable": true
         }
       }
     }

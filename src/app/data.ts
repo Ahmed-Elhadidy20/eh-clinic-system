@@ -4,7 +4,7 @@ import { Auth } from './core/auth';
 import { db } from './core/firebase';
 import { dayKey, num, round2, sumBy } from './core/fmt';
 import { Meta } from './core/meta-store';
-import { Coll, type Base, type Where } from './core/store';
+import { Coll, currentStore, storeFields, type Base, type Where } from './core/store';
 
 export interface DaySched { on: boolean; from: string; to: string }
 export interface Doctor extends Base { name: string; specialty: string; phone: string; fee: number; room: string; slotMin: number; active: boolean; schedule: Record<string, DaySched>; uid?: string }
@@ -191,12 +191,12 @@ export class Data {
     const b = writeBatch(db);
     const st = new Date().toISOString();
     const vid = this.visits.newId();
-    b.set(this.ref('visits', vid), { ...v.visit, createdAt: st, createdBy: this.me().id });
+    b.set(this.ref('visits', vid), { ...v.visit, ...storeFields(), createdAt: st, createdBy: this.me().id });
     if (v.rx.length) {
       const no = await this.meta.next('rx');
       b.set(this.ref('prescriptions', this.rxs.newId()), {
         no, patientId: v.patient.id, patientName: v.patient.name, doctorId: v.doctor.id, doctorName: v.doctor.name, visitId: vid,
-        date: v.visit.date, items: v.rx, notes: v.rxNotes, createdAt: st, createdBy: this.me().id,
+        date: v.visit.date, items: v.rx, notes: v.rxNotes, ...storeFields(), createdAt: st, createdBy: this.me().id,
       });
     }
     if (v.appt) b.update(this.ref('appointments', v.appt.id), { status: 'done', visitId: vid, updatedAt: st });
@@ -217,24 +217,24 @@ export class Data {
     const m = this.me(), st = new Date();
     const iid = this.invoices.newId();
     const payId = v.paid > 0 ? this.payments.newId() : '';
-    const counterRef = doc(db, 'clinicsys_meta', 'counters');
+    const counterRef = doc(db, 'clinicsys_meta', 'counters_' + (currentStore.id || 'default'));
     const no = await runTransaction(db, async (tx) => {
       const cSnap = await tx.get(counterRef);
       const n = ((cSnap.data()?.['invoice'] as number) ?? 0) + 1;
-      tx.set(counterRef, { invoice: n }, { merge: true });
+      tx.set(counterRef, { invoice: n, ...storeFields() }, { merge: true });
       tx.set(this.ref('invoices', iid), {
         no: n, date: dayKey(st), patientId: v.patient.id, patientName: v.patient.name, doctorId: v.doctor?.id ?? '', doctorName: v.doctor?.name ?? '',
-        apptId: v.apptId, items: v.items, subtotal, discount: v.discount, total, paid: v.paid, lastMovementId: payId, note: v.note, createdAt: st.toISOString(), createdBy: m.id,
+        apptId: v.apptId, items: v.items, subtotal, discount: v.discount, total, paid: v.paid, lastMovementId: payId, note: v.note, ...storeFields(), createdAt: st.toISOString(), createdBy: m.id,
       });
       if (v.paid > 0) {
         tx.set(this.ref('payments', payId), {
           invoiceId: iid, invoiceNo: n, patientId: v.patient.id, patientName: v.patient.name, amount: v.paid, method: v.method,
-          date: dayKey(st), at: st.toISOString(), byName: m.name, createdAt: st.toISOString(), createdBy: m.id,
+          date: dayKey(st), at: st.toISOString(), byName: m.name, ...storeFields(), createdAt: st.toISOString(), createdBy: m.id,
         });
       }
       return n;
     });
-    void addDoc(collection(db, 'clinicsys_audit'), { at: st.toISOString(), byId: m.id, byName: m.name, action: 'create', entity: 'clinicsys_invoices', entityId: iid, details: { no, total, paid: v.paid } }).catch(() => undefined);
+    void addDoc(collection(db, 'clinicsys_audit'), { ...storeFields(), at: st.toISOString(), byId: m.id, byName: m.name, action: 'create', entity: 'clinicsys_invoices', entityId: iid, details: { no, total, paid: v.paid } }).catch(() => undefined);
     return { id: iid, no };
   }
 
@@ -244,7 +244,7 @@ export class Data {
     const payId = this.payments.newId();
     b.set(this.ref('payments', payId), {
       invoiceId: inv.id, invoiceNo: inv.no, patientId: inv.patientId, patientName: inv.patientName, amount, method,
-      date: dayKey(st), at: st.toISOString(), byName: m.name, createdAt: st.toISOString(), createdBy: m.id,
+      date: dayKey(st), at: st.toISOString(), byName: m.name, ...storeFields(), createdAt: st.toISOString(), createdBy: m.id,
     });
     b.update(this.ref('invoices', inv.id), { paid: increment(amount), updatedAt: st.toISOString(), lastMovementId: payId, lastMovementKind: 'payment' });
     await b.commit();
