@@ -41,6 +41,8 @@ export const homeGuard: CanActivateFn = async () => {
           <button class="btn block" (click)="auth.logout()">تسجيل الخروج</button>
         } @else if (mode() === 'login') {
           <app-form [fields]="fields" submitLabel="دخول" [cancelable]="false" [busy]="busy()" (save)="login($event)" />
+          <button class="btn block" [disabled]="busy()" (click)="demoLogin()"><i class="ic ic-user"></i> دخول سريع كزائر (ديمو)</button>
+          <div class="small muted" style="margin-top:8px">للتجربة السريعة من غير حساب: الزائر بيشوف المواعيد والمرضى والروشتات والفواتير والتقارير في وضع العرض، وأي إضافة أو تعديل مرفوضة من السيرفر.</div>
           <button class="link" (click)="mode.set('reset')">نسيت كلمة المرور؟</button>
         } @else {
           <p class="muted small" style="margin-bottom:10px">سنرسل رابط إعادة تعيين كلمة المرور إلى بريدك.</p>
@@ -67,6 +69,20 @@ export class LoginPage {
   async login(v: Record<string, any>) {
     this.busy.set(true); this.msg.set('');
     try { await this.auth.login(v['email'], v['password']); await this.router.navigateByUrl('/'); }
+    catch (e) { this.msg.set(authMessage(e)); this.isErr.set(true); }
+    this.busy.set(false);
+  }
+  /** لينك ?demo=1 من كارت المشروع: بيدخل بحساب العرض لوحده من غير كتابة، ويشيل الباراميتر من اللينك. */
+  constructor() {
+    if (new URLSearchParams(location.search).get('demo') === '1') {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* تجاهل */ }
+      void this.demoLogin();
+    }
+  }
+  /** دخول سريع بحساب العرض (ديمو) — دور «عرض تجريبي» للقراءة فقط، والقواعد على السيرفر بترفض أي تعديل. */
+  async demoLogin() {
+    this.busy.set(true); this.msg.set('');
+    try { await this.auth.login('demo@ehclinic.app', 'Demo2026!'); await this.router.navigateByUrl('/'); }
     catch (e) { this.msg.set(authMessage(e)); this.isErr.set(true); }
     this.busy.set(false);
   }
