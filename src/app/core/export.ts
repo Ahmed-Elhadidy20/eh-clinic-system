@@ -1,4 +1,7 @@
 import { esc } from './fmt';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from './firebase';
+import { PREFIX } from '../meta';
 // مكتبات التصدير تُحمَّل عند الطلب فقط (import ديناميكي) حتى لا تثقل تحميل التطبيق على الهاتف.
 let xlsxLib: any = null;
 async function loadXlsx() { return (xlsxLib ??= await import('xlsx')); }
@@ -153,4 +156,32 @@ export async function exportPdf(doc: XDoc) {
   }
   host.remove();
   pdf.save(`${doc.fileName}.pdf`);
+}
+
+/**
+ * نسخة احتياطية: كل مجموعات النظام في ملف JSON واحد.
+ * أي مجموعة القواعد منعتها بتتسجل في failed والباقي بيكمل.
+ */
+export const BACKUP_COLLECTIONS = ['doctors', 'patients', 'appointments', 'visits', 'prescriptions', 'services', 'invoices', 'payments', 'users', 'roles', 'meta', 'audit'];
+
+export interface BackupFile {
+  app: string;
+  version: number;
+  at: string;
+  collections: Record<string, { id: string; data: Record<string, unknown> }[]>;
+  failed: string[];
+}
+
+export async function backupAll(onProgress?: (done: number, total: number, name: string) => void): Promise<BackupFile> {
+  const collections: BackupFile['collections'] = {};
+  const failed: string[] = [];
+  let done = 0;
+  for (const name of BACKUP_COLLECTIONS) {
+    try {
+      const snap = await getDocs(collection(db, `${PREFIX}_${name}`));
+      collections[name] = snap.docs.map((d) => ({ id: d.id, data: d.data() as Record<string, unknown> }));
+    } catch { failed.push(name); }
+    onProgress?.(++done, BACKUP_COLLECTIONS.length, name);
+  }
+  return { app: PREFIX, version: 1, at: new Date().toISOString(), collections, failed };
 }

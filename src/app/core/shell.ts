@@ -6,6 +6,8 @@ import { AppForm, Modal, Ui, UiHost, type Field } from './ui';
 import { APP_ICON, APP_TITLE, NAV, PREFIX, ROLE_LABELS } from '../meta';
 import { Coll } from './store';
 import { icoClass } from './icons';
+import { startDeviceBackupTimer } from './device-backup';
+import { backupAll } from './export';
 
 /** Route guard: requires the permission in route data (`data: { perm: 'patients.view' }`). */
 export const permGuard: CanActivateFn = async (route) => {
@@ -134,6 +136,16 @@ export class Shell {
       this.pageTitle.set(NAV.find((l) => router.url.startsWith(l.path))?.label ?? '');
     };
     router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(upd);
+    // نسخة تلقائية على جهاز العميل (تنزيلات أو فولدر/هارد مختار)
+    const devSource = async () => {
+      const f = await backupAll();
+      return { json: JSON.stringify(f), rows: Object.values(f.collections).reduce((n, c) => n + c.length, 0) };
+    };
+    const devTimer = () => {
+      if (this.auth.state() !== 'in' || !this.auth.can('settings.edit')) return;
+      startDeviceBackupTimer(devSource);
+    };
+    router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(devTimer);
     upd();
   }
   async changePw(v: Record<string, any>) {
