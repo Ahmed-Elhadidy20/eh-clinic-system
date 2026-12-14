@@ -167,10 +167,14 @@ export class Denied {}
   selector: 'app-root',
   imports: [LoginPage, Shell, UiHost, Landing],
   template: `
-    @switch (auth.state()) {
-      @case ('loading') { <div class="splash"><div class="spinner"></div></div> }
-      @case ('in') { <app-shell /> }
-      @default { @if (welcome()) { <app-clinic-landing /> } @else { <app-login /> } }
+    @if (welcome()) {
+      <app-clinic-landing />
+    } @else {
+      @switch (auth.state()) {
+        @case ('loading') { <div class="splash"><div class="spinner"></div></div> }
+        @case ('in') { <app-shell /> }
+        @default { <app-login /> }
+      }
     }
     <ui-host />
   `,
