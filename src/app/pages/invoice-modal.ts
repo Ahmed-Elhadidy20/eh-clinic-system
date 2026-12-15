@@ -13,23 +13,38 @@ import { Data, type Doctor, type InvItem, type Patient } from '../data';
         <div class="field"><label>المريض <b class="req">*</b></label>
           @if (fixedPatient()) { <input class="input" [value]="fixedPatient()!.name" readonly /> }
           @else {
-            <select class="select" (change)="pid.set($any($event.target).value)">
-              <option value="">اختر المريض…</option>
-              @for (p of d.patients.items(); track p.id) { <option [value]="p.id" [selected]="pid() === p.id">{{ p.name }} ({{ p.phone }})</option> }
-            </select>
+            <div class="picker">
+              <input class="input" [value]="patName()" (input)="patSearch($any($event.target).value)" placeholder="اكتب اسم المريض أو رقمه…" autocomplete="off" />
+              @if (patOpen()) {
+                <div class="pick-list">
+                  @for (x of patHits(); track x.id) { <button type="button" class="pick-item" (click)="pickPat(x)">{{ x.name }} — {{ x.phone }}</button> }
+                  @if (!patHits().length) { <div class="pick-empty">مفيش مريض بالاسم ده — سجّله من شاشة المرضى</div> }
+                </div>
+              }
+            </div>
           }</div>
         <div class="field"><label>الطبيب</label>
-          <select class="select" (change)="setDoc($any($event.target).value)">
-            <option value="">—</option>
-            @for (x of d.doctors.items(); track x.id) { <option [value]="x.id" [selected]="docId() === x.id">{{ x.name }}</option> }
-          </select></div>
+          <div class="picker">
+            <input class="input" [value]="docName()" (input)="docSearch($any($event.target).value)" placeholder="اكتب اسم الطبيب…" autocomplete="off" />
+            @if (docOpen()) {
+              <div class="pick-list">
+                @for (x of docHits(); track x.id) { <button type="button" class="pick-item" (click)="pickDoc(x)">{{ x.name }}</button> }
+                <button type="button" class="pick-item" (click)="pickDoc(null)">— بدون طبيب</button>
+              </div>
+            }
+          </div></div>
       </div>
       <h3 style="margin:12px 0 8px">البنود</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <select class="select" style="flex:1;min-width:200px" #sel (change)="addService(sel.value); sel.value = ''">
-          <option value="">أضف خدمة من القائمة…</option>
-          @for (s of d.services.items(); track s.id) { @if (s.active) { <option [value]="s.id">{{ s.name }} — {{ money(s.price) }}</option> } }
-        </select>
+        <div class="picker" style="flex:1;min-width:200px">
+          <input class="input" [value]="svcQ()" (input)="svcQ.set($any($event.target).value)" placeholder="اكتب اسم الخدمة لإضافتها…" autocomplete="off" />
+          @if (svcQ().trim()) {
+            <div class="pick-list">
+              @for (x of svcHits(); track x.id) { <button type="button" class="pick-item" (click)="addService(x.id); svcQ.set('')">{{ x.name }} — {{ money(x.price) }}</button> }
+              @if (!svcHits().length) { <div class="pick-empty">مفيش خدمة مطابقة</div> }
+            </div>
+          }
+        </div>
         <button class="btn" type="button" (click)="addCustom()"><i class="ic ic-plus"></i> بند حر</button>
       </div>
       <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>البند</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th></tr></thead><tbody>
@@ -44,7 +59,11 @@ import { Data, type Doctor, type InvItem, type Patient } from '../data';
         <div class="field"><label>خصم</label><input class="input" type="number" min="0" [value]="discount()" (input)="discount.set(+$any($event.target).value || 0)" /></div>
         <div class="field"><label>المدفوع الآن</label><input class="input" type="number" min="0" [value]="paid()" (input)="paid.set(+$any($event.target).value || 0)" /></div>
         <div class="field"><label>طريقة الدفع</label>
-          <select class="select" (change)="method.set($any($event.target).value)"><option value="cash">نقداً</option><option value="card">بطاقة</option><option value="transfer">تحويل / محفظة</option></select></div>
+          <div class="seg">
+            <button type="button" class="seg-btn" [class.on]="method() === 'cash'" (click)="method.set('cash')">نقداً</button>
+            <button type="button" class="seg-btn" [class.on]="method() === 'card'" (click)="method.set('card')">بطاقة</button>
+            <button type="button" class="seg-btn" [class.on]="method() === 'transfer'" (click)="method.set('transfer')">تحويل / محفظة</button>
+          </div></div>
         <div class="field"><label>ملاحظة</label><input class="input" [value]="note()" (input)="note.set($any($event.target).value)" /></div>
       </div>
       <div class="grid g-2" style="margin-top:12px"><div class="hint-box">الإجمالي: {{ money(total()) }}</div><div class="warn-box">المتبقي: {{ money(total() - paid()) }}</div></div>
@@ -66,6 +85,34 @@ export class InvoiceModal {
   private auth = inject(Auth);
   protected money = money;
   protected pid = signal('');
+  /** اختيار المريض والطبيب والخدمة بالكتابة والبحث بدل القوائم المنسدلة. */
+  protected patQuery = signal(''); protected patOpen = signal(false);
+  protected patHits = computed(() => {
+    const q = this.patQuery().trim().toLowerCase();
+    const all = this.d.patients.items();
+    if (!q) return all.slice(0, 10);
+    return all.filter((x) => (x.name || '').toLowerCase().includes(q) || (x.phone || '').includes(q)).slice(0, 10);
+  });
+  protected patName = computed(() => { const id = this.pid(); const x = id ? this.d.patients.get(id) : null; return x ? `${x.name} — ${x.phone}` : ''; });
+  patSearch(v: string) { this.patQuery.set(v); this.patOpen.set(true); }
+  pickPat(x: { id: string; name: string; phone: string }) { this.pid.set(x.id); this.patQuery.set(''); this.patOpen.set(false); }
+
+  protected docQuery = signal(''); protected docOpen = signal(false);
+  protected docHits = computed(() => {
+    const q = this.docQuery().trim().toLowerCase();
+    const all = this.d.doctors.items();
+    return (q ? all.filter((x) => (x.name || '').toLowerCase().includes(q)) : all).slice(0, 10);
+  });
+  protected docName = computed(() => { const id = this.docId(); const x = id ? this.d.doctors.get(id) : null; return x ? x.name : ''; });
+  docSearch(v: string) { this.docQuery.set(v); this.docOpen.set(true); }
+  pickDoc(x: { id: string; name: string } | null) { this.setDoc(x?.id ?? ''); this.docQuery.set(''); this.docOpen.set(false); }
+
+  protected svcQ = signal('');
+  protected svcHits = computed(() => {
+    const q = this.svcQ().trim().toLowerCase();
+    if (!q) return [];
+    return this.d.services.items().filter((x) => x.active && (x.name || '').toLowerCase().includes(q)).slice(0, 10);
+  });
   protected docId = signal('');
   protected items = signal<InvItem[]>([]);
   protected discount = signal(0); protected paid = signal(0); protected method = signal('cash'); protected note = signal('');
