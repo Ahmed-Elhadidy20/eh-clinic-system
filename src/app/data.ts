@@ -174,7 +174,7 @@ export class Data {
     b.set(this.ref('appointments', id), {
       patientId: v.patient.id, patientName: v.patient.name, patientPhone: v.patient.phone, doctorId: v.doctor.id, doctorName: v.doctor.name,
       date: v.date, time: v.time, duration: v.doctor.slotMin, type: v.type, status: 'booked', notes: v.notes, byName: this.me().name,
-      createdAt: st, createdBy: this.me().id,
+      ...storeFields(), createdAt: st, createdBy: this.me().id,
     });
     // القواعد تشترط أن يكون الطبيب مذكوراً في doctorIds على ملف المريض،
     // فنضيفه في نفس الدفعة التي تُنشئ الموعد.
