@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { BarChart, Donut } from '../core/charts';
-import { addDays, dayKey, groupBy, money, num, sumBy } from '../core/fmt';
+import { addDays, dateAr, dayKey, groupBy, money, num, sumBy, whatsappShare } from '../core/fmt';
 import { AppTable, type Col } from '../core/ui';
 import { APPT_STATUS, Data, invStatus } from '../data';
 
@@ -14,7 +14,7 @@ interface Agg { name: string; count: number; amount: number }
       <label class="small muted">من</label><input class="input" style="width:160px" type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
       <label class="small muted">إلى</label><input class="input" style="width:160px" type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
       <button class="btn sm" (click)="range(0)">اليوم</button><button class="btn sm" (click)="range(6)">7 أيام</button><button class="btn sm" (click)="range(29)">30 يوماً</button>
-      <span class="sp"></span><button class="btn" (click)="print()"><i class="ic ic-printer"></i> طباعة</button></div></div>
+      <span class="sp"></span><button class="btn" (click)="whatsapp()">تقرير واتساب</button><button class="btn" (click)="print()"><i class="ic ic-printer"></i> طباعة</button></div></div>
     <div class="grid g-4">
       <div class="card stat"><div class="icon"><i class="ic ic-money"></i></div><div><div class="label">الإيرادات المحصّلة</div><div class="value up">{{ money(collected()) }}</div></div></div>
       <div class="card stat"><div class="icon"><i class="ic ic-receipt"></i></div><div><div class="label">إجمالي الفواتير</div><div class="value">{{ money(billed()) }}</div></div></div>
@@ -39,6 +39,21 @@ export class Reports {
   protected to = signal(dayKey());
   range(n: number) { this.from.set(dayKey(addDays(new Date(), -n))); this.to.set(dayKey()); }
   print() { window.print(); }
+  /** ملخص الفترة جاهز للإرسال على واتساب بضغطة واحدة. */
+  whatsapp() {
+    const lines = [
+      `تقرير العيادة · ${dateAr(this.to())}`,
+      `الفترة: ${dateAr(this.from())} — ${dateAr(this.to())}`,
+      `المحصّل: ${money(this.collected())}`,
+      `إجمالي الفواتير: ${money(this.billed())}`,
+      `عدد المواعيد: ${num(this.appts().length)}`,
+      `مرضى جدد: ${num(this.newPatients())}`,
+      `غير مسدد: ${money(this.debt())}`,
+    ];
+    const top = this.byDoctor().filter((x) => x.amount > 0).slice(0, 3).map((x) => `${x.name}: ${money(x.amount)}`);
+    if (top.length) lines.push('أعلى الأطباء إيراداً — ' + top.join(' · '));
+    whatsappShare(lines.join('\n'));
+  }
   private inR = (d: string) => d >= this.from() && d <= this.to();
   protected pays = computed(() => this.d.payments.items().filter((p) => this.inR(p.date)));
   protected invs = computed(() => this.d.invoices.items().filter((i) => this.inR(i.date)));
