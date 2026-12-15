@@ -174,7 +174,7 @@ export async function seedDemo(d: Data, byName: string) {
       invBatch.set(doc(db, PREFIX + '_payments', payId), {
         invoiceId: inv.id, invoiceNo: inv.no, patientId: inv.pt, patientName: patName(inv.pt),
         amount: inv.paid, method: 'cash', date: day(inv.days), at: at(inv.days, 12), byName,
-        demo, createdAt: at(30, 9), createdBy: 'demo-seed',
+        ...storeFields(), demo, createdAt: at(30, 9), createdBy: 'demo-seed',
       });
     }
     invBatch.set(doc(db, PREFIX + '_invoices', inv.id), {
@@ -182,7 +182,7 @@ export async function seedDemo(d: Data, byName: string) {
       doctorId: inv.dr, doctorName: docName(inv.dr), apptId: inv.no <= 3 ? 'ap-' + inv.no : '',
       items: inv.items, subtotal, discount: inv.discount, total, paid: inv.paid,
       lastMovementId: payId, lastMovementKind: 'payment', note: '',
-      demo, createdAt: at(30, 9), createdBy: 'demo-seed',
+      ...storeFields(), demo, createdAt: at(30, 9), createdBy: 'demo-seed',
     });
   }
   await invBatch.commit();
