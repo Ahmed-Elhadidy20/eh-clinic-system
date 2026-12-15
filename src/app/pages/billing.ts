@@ -27,9 +27,12 @@ const METHOD: Record<string, string> = { cash: 'نقداً', card: 'بطاقة',
         <label class="small muted">من</label><input class="input" style="width:160px" type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
         <label class="small muted">إلى</label><input class="input" style="width:160px" type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
         @if (tab() === 'i') {
-          <select class="select" style="width:170px" (change)="st.set($any($event.target).value)">
-            <option value="">كل الحالات</option><option value="unpaid">غير مدفوعة</option><option value="part">جزئي</option><option value="paid">مدفوعة</option>
-          </select>
+          <div class="seg">
+            <button type="button" class="seg-btn" [class.on]="st() === ''" (click)="st.set('')">الكل</button>
+            <button type="button" class="seg-btn" [class.on]="st() === 'unpaid'" (click)="st.set('unpaid')">غير مدفوعة</button>
+            <button type="button" class="seg-btn" [class.on]="st() === 'part'" (click)="st.set('part')">جزئي</button>
+            <button type="button" class="seg-btn" [class.on]="st() === 'paid'" (click)="st.set('paid')">مدفوعة</button>
+          </div>
         }
       </div>
       @if (tab() === 'i') { <app-table [rows]="invRows()" [cols]="cols" [actions]="acts()" csv="invoices" [title]="'الفواتير'" placeholder="بحث باسم المريض أو رقم الفاتورة…" [searchKeys]="key" /> }

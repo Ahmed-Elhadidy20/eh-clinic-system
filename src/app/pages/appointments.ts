@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { Auth } from '../core/auth';
 import { addDays, dateAr, dayKey, parseDay, timeAr, weekdayAr, num } from '../core/fmt';
 import { AppForm, AppTable, Modal, Ui, type Col, type Field, type RowAction } from '../core/ui';
@@ -24,10 +24,18 @@ const TYPES = ['كشف', 'استشارة', 'متابعة', 'إجراء'].map((t)
           <button class="btn sm" (click)="date.set(today)">اليوم</button>
           <span class="chip">{{ weekday() }} · {{ dateAr(date()) }}</span>
         </div>
-        <select class="select" style="width:210px" (change)="docFilter.set($any($event.target).value)">
-          <option value="">كل الأطباء</option>
-          @for (x of doctorOptions(); track x.id) { <option [value]="x.id" [selected]="docFilter() === x.id">{{ x.name }}</option> }
-        </select>
+        <div class="picker" style="width:210px;max-width:100%">
+          <input class="input" autocomplete="off" [value]="docOpen() ? docQ() : docLabel()"
+            [placeholder]="docOpen() ? (docLabel() || 'اكتب اسم الطبيب…') : 'كل الأطباء'"
+            (focus)="docOpen.set(true); docQ.set('')" (input)="docQ.set($any($event.target).value)" />
+          @if (docOpen()) {
+            <div class="pick-list">
+              <button type="button" class="pick-item" [class.on]="!docFilter()" (click)="pickDocFilter('')">كل الأطباء</button>
+              @for (x of docHits(); track x.id) { <button type="button" class="pick-item" [class.on]="docFilter() === x.id" (click)="pickDocFilter(x.id)">{{ x.name }}</button> }
+              @if (!docHits().length) { <div class="pick-empty">مفيش طبيب بالاسم ده</div> }
+            </div>
+          }
+        </div>
         <span class="muted small">{{ num(rows().length) }} موعد</span>
       </div>
       <app-table [rows]="rows()" [cols]="cols" [actions]="acts()" csv="appointments" [title]="'المواعيد'" [searchable]="false" empty="لا مواعيد في هذا اليوم" />
@@ -63,6 +71,16 @@ export class Appointments {
   protected today = dayKey();
   protected date = signal(dayKey());
   protected docFilter = signal('');
+  protected docQ = signal(''); protected docOpen = signal(false);
+  protected docLabel = computed(() => { const id = this.docFilter(); return id ? (this.d.doctors.get(id)?.name ?? '') : ''; });
+  protected docHits = computed(() => {
+    const q = this.docQ().trim().toLowerCase();
+    const all = this.doctorOptions();
+    return (q ? all.filter((x) => (x.name || '').toLowerCase().includes(q)) : all).slice(0, 12);
+  });
+  pickDocFilter(id: string) { this.docFilter.set(id); this.docQ.set(''); this.docOpen.set(false); }
+  @HostListener('document:pointerdown', ['$event'])
+  closeDocPick(e: PointerEvent) { const t = e.target as HTMLElement | null; if (!t || !t.closest('.picker')) this.docOpen.set(false); }
   protected book = signal<Record<string, any> | null>(null);
   protected visit = signal<Appt | null>(null);
   protected inv = signal<Appt | null>(null);
