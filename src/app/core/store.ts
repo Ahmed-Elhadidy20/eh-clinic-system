@@ -15,6 +15,32 @@ export const whoami = { id: '', name: '' };
  */
 export const currentStore = { id: '', name: '' };
 
+
+/** حقول إدارية مش جزء من التغيير الحقيقي — مش بتتحفظ في السجل. */
+const AUDIT_NOISE = new Set(['id', 'storeId', 'updatedAt', 'createdAt', 'createdBy']);
+
+/** صورة المستند من غير الحقول الإدارية، للحفظ في سجل التغييرات. */
+export function auditSnapshot(doc: Record<string, any> | undefined) {
+  if (!doc) return {};
+  const out: Record<string, any> = {};
+  for (const [k, v] of Object.entries(doc)) if (!AUDIT_NOISE.has(k) && v !== undefined) out[k] = v;
+  return out;
+}
+
+/** الحقول اللي اتغيرت بس: القيمة القديمة والجديدة — عشان السجل يقول إيه اللي اتغير فعلاً. */
+export function changeSet(before: Record<string, any> | undefined, patch: Record<string, any>) {
+  const b: Record<string, any> = {}, a: Record<string, any> = {};
+  for (const k of Object.keys(patch)) {
+    if (AUDIT_NOISE.has(k)) continue;
+    const prev = before ? before[k] : undefined;
+    const next = patch[k];
+    if (JSON.stringify(prev) === JSON.stringify(next)) continue;
+    b[k] = prev === undefined ? null : prev;
+    a[k] = next === undefined ? null : next;
+  }
+  return Object.keys(a).length ? { before: b, after: a } : {};
+}
+
 /** حقول المتجر اللي بتتضاف على كل كتابة (سجل التغييرات مستقل ومفيهوش متجر). */
 export function storeFields(): { storeId?: string } {
   return currentStore.id ? { storeId: currentStore.id } : {};
@@ -108,16 +134,22 @@ export class Coll<T extends Base> {
 
   async add(data: Omit<T, 'id'> | Record<string, unknown>, id = this.newId()) {
     await settle(setDoc(this.ref(id), { ...data, ...storeFields(), createdAt: new Date().toISOString(), createdBy: fbAuth.currentUser?.uid ?? '' }));
-    this.log('create', id);
+    this.log('create', id, { after: auditSnapshot(data as Record<string, unknown>) });
     return id;
   }
   async set(id: string, data: Record<string, unknown>) {
-    await settle(setDoc(this.ref(id), { ...data, ...storeFields() }, { merge: true }));    this.log('update', id);
+    const before = this.get(id) as Record<string, unknown> | undefined;
+    await settle(setDoc(this.ref(id), { ...data, ...storeFields() }, { merge: true }));    this.log('update', id, changeSet(before, data));
   }
   async update(id: string, patch: Record<string, unknown>) {
-    await settle(updateDoc(this.ref(id), { ...patch, ...storeFields(), updatedAt: new Date().toISOString() }));    this.log('update', id);
+    const before = this.get(id) as Record<string, unknown> | undefined;
+    await settle(updateDoc(this.ref(id), { ...patch, ...storeFields(), updatedAt: new Date().toISOString() }));    this.log('update', id, changeSet(before, patch));
   }
-  async remove(id: string) { await settle(deleteDoc(this.ref(id))); this.log('delete', id); }
+  async remove(id: string) {
+    const before = this.get(id) as Record<string, unknown> | undefined;
+    await settle(deleteDoc(this.ref(id)));
+    this.log('delete', id, { before: auditSnapshot(before) });
+  }
   /** سجل التغييرات: بيتكتب بعد نجاح العملية، وفشله ما يفشّلش العملية نفسها. */
   private log(action: string, id: string, details: Record<string, unknown> = {}) {
     if (!whoami.id) return;

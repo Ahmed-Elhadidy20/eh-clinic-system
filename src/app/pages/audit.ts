@@ -2,6 +2,14 @@ import { Component, computed, signal } from '@angular/core';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { db } from '../core/firebase';
 
+const FIELD_AR: Record<string, string> = {
+  name: 'الاسم', price: 'السعر', active: 'مفعّل', status: 'الحالة', phone: 'الهاتف', phone2: 'هاتف آخر',
+  address: 'العنوان', discount: 'الخصم', paid: 'المدفوع', total: 'الإجمالي', notes: 'ملاحظات',
+  specialty: 'التخصص', fee: 'الكشف', slotMin: 'مدة الموعد', room: 'العيادة', role: 'الدور',
+  balance: 'الرصيد', stock: 'المخزون', qty: 'الكمية', type: 'النوع', date: 'التاريخ', time: 'الوقت',
+  patientName: 'المريض', doctorName: 'الطبيب', doctorIds: 'أطباء الملف', amount: 'المبلغ', method: 'طريقة الدفع',
+};
+
 interface Entry { id: string; at: string; atShort: string; byName: string; action: string; entity: string; entityId: string; details: Record<string, unknown> }
 
 /** سجل التغييرات: كل كتابة في النظام بتتسجل هنا (إضافة فقط، مفيش تعديل ولا حذف). */
@@ -46,5 +54,26 @@ export class Audit {
   }
   protected act(a: string) { return a === 'create' ? 'إضافة' : a === 'update' ? 'تعديل' : a === 'delete' ? 'حذف' : a; }
   protected ent(e: string) { return (e || '').replace('clinicsys_', ''); }
-  protected sum(e: Entry) { const k = Object.keys(e.details || {}); return k.length ? k.map((x) => x + ': ' + String(e.details[x])).join(' · ') : ''; }
+  protected sum(e: Entry) {
+    const d = e.details || {};
+    const fmt = (v: unknown): string => {
+      if (v === null || v === undefined || v === '') return '—';
+      if (Array.isArray(v)) return v.map((x) => fmt(x)).join('، ');
+      if (typeof v === 'object') return JSON.stringify(v);
+      return String(v);
+    };
+    const before = d['before'] as Record<string, unknown> | undefined;
+    const after = d['after'] as Record<string, unknown> | undefined;
+    // قبل/بعد: بنعرض الحقول اللي اتغيرت بس، والقيمة القديمة والجديدة جنب بعض.
+    if (before || after) {
+      const b = before ?? {}, a = after ?? {};
+      const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])];
+      const label = (k: string) => FIELD_AR[k] ?? k;
+      if (e.action === 'create' || !before) return keys.map((k) => `${label(k)}: ${fmt(a[k])}`).join(' · ');
+      if (e.action === 'delete' || !after) return keys.map((k) => `${label(k)}: ${fmt(b[k])}`).join(' · ');
+      return keys.map((k) => `${label(k)}: من ${fmt(b[k])} إلى ${fmt(a[k])}`).join(' · ');
+    }
+    const k = Object.keys(d);
+    return k.length ? k.map((x) => (FIELD_AR[x] ?? x) + ': ' + fmt(d[x])).join(' · ') : '';
+  }
 }
