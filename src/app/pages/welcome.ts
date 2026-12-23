@@ -346,7 +346,7 @@ import { icoClass } from '../core/icons';
     .btn.lg{padding:12px 18px;font-size:14.5px;border-radius:13px}
     .trust{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:16px;font-size:12.5px;color:#4c2fc9;font-weight:600}
     .hero-shot{position:relative}
-    .hero-shot img{width:100%;border-radius:16px;border:1px solid #dbe7e6;box-shadow:0 24px 50px -30px rgba(15,23,42,.45);display:block}
+    .hero-shot img{width:100%;max-height:520px;object-fit:cover;object-position:top center;border-radius:16px;border:1px solid #dbe7e6;box-shadow:0 24px 50px -30px rgba(15,23,42,.45);display:block}
     .shot-badge{position:absolute;bottom:10px;inset-inline-start:10px;background:rgba(15,23,42,.72);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px}
     .section{padding:42px 18px}
     .sec-head{margin-bottom:18px}

@@ -67,6 +67,7 @@ export function enterDemoIfRequested(): void {
     /* ignore */
   }
   if (!wants && /^#?\/demo(\/|$|\?)/.test(hash)) wants = true;
+  watchDemoLinks();
   if (!wants) return;
   setDemoSession(true);
   if (window.location.search.includes('demo=1')) {
@@ -78,6 +79,24 @@ export function enterDemoIfRequested(): void {
       /* ignore */
     }
   }
+}
+
+let watching = false;
+
+/**
+ * لينك `#/demo` جوه النظام بيغيّر الـhash بس من غير إعادة تحميل، فالبرنامج ما بيعرفش إنه دخل الديمو.
+ * بنسمع التغيير، وبنشغّل الديمو ونعيد التحميل مرة واحدة عشان الجلسة تبدأ نضيفة.
+ */
+function watchDemoLinks(): void {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  window.addEventListener('hashchange', () => {
+    if (demo.on || isDemoSession()) return;
+    if (/^#\/demo(\/|$|\?)/.test(window.location.hash || '')) {
+      setDemoSession(true);
+      window.location.reload();
+    }
+  });
 }
 
 /** بيملي الحالة من الـsnapshot لو موجود، وإلا بيبني بيانات الديمو الجاهزة. */
