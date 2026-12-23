@@ -10,6 +10,7 @@ import { STORE_ID, addStoreMember } from './isolation';
 import { ADMIN_EMAIL, DEFAULT_ROLES, PREFIX, USER_DOMAIN } from '../meta';
 import { clearDemoSession, DEMO_STORE_ID, hydrateDemo, isDemoSession } from './demo';
 import { buildClinicDemo } from './demo-seed';
+import { TRIAL_AUTO_START } from './flags';
 
 export interface Profile {
   uid: string; name: string; email: string; username?: string; role: string; active: boolean; phone?: string;
@@ -147,6 +148,8 @@ export class Auth {
     b.set(doc(db, `${PREFIX}_stores`, STORE_ID), {
       name: 'عيادتي', members: { [u.uid]: 'admin' }, ownerId: u.uid, ownerName: u.displayName || 'المدير',
       at: new Date().toISOString(), storeId: STORE_ID,
+      // التجربة بتبدأ من أول دخول: العلامة دي بتخلّي Trial يبدأ العدّاد في أول تحميل.
+      ...(TRIAL_AUTO_START ? { trialPending: true } : {}),
     });
     await b.commit();
   }
