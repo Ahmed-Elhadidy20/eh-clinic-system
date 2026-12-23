@@ -1,6 +1,10 @@
 import type { DemoState } from './demo';
 import { DEFAULT_ROLES } from '../meta';
-import { defaultSchedule } from '../data';
+
+/** جدول أسبوعي افتراضي: شغال كل الأيام ما عدا الجمعة — نسخة محلية عشان مفيش import دائري مع data.ts. */
+const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const defaultSchedule = (): Record<string, { on: boolean; from: string; to: string }> =>
+  Object.fromEntries(DAY_NAMES.map((_, i) => [String(i), { on: i !== 5, from: '10:00', to: '16:00' }]));
 
 /**
  * بيانات الديمو الجاهزة — بتتبني في الذاكرة بس، ومفيش أي كتابة على السيرفر.
