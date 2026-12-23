@@ -1,5 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Auth } from '../core/auth';
+import { Trial } from '../core/trial';
+import { isDemoSession } from '../core/demo';
 import { Data } from '../data';
 import { Meta } from '../core/meta-store';
 import { AppForm, Ui, type Field } from '../core/ui';
@@ -15,6 +17,28 @@ import { backupAll, backupCounts, closeRestoreWindow, openRestoreWindow, restore
   template: `
     <div class="card" style="max-width:720px"><h3><i class="ic ic-settings"></i> إعدادات العيادة</h3>
       <app-form [fields]="fields" [value]="meta.settings()" [cancelable]="false" [busy]="busy()" (save)="save($event)" /></div>
+
+    @if (admin) {
+      <div class="card" style="max-width:720px;margin-top:16px">
+        <h3><i class="ic ic-clock"></i> حساب التجربة</h3>
+        @if (trial.isTrial()) {
+          <p>
+            الحساب ده حساب تجربة. فاضل <b>{{ trial.daysLeft() }} يوم</b> من أصل {{ trial.days }}،
+            وبعد آخر يوم شاشات النظام بتتقفل لحد ما يتم التكميل — والبيانات بتفضل زي ما هي.
+          </p>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <button class="btn primary" (click)="startTrial()">تجديد التجربة {{ trial.days }} يوم</button>
+            <button class="btn danger" (click)="endTrial()">إنهاء التجربة (حساب مدفوع)</button>
+          </div>
+        } @else {
+          <p class="muted">
+            الحساب ده مش حساب تجربة، فمفيش أي قفل عليه. لو العميل في تجربة، ابدأها من هنا:
+            {{ trial.days }} يوم من النهاردة، وبتتقفل لوحدها بعد آخر يوم.
+          </p>
+          <button class="btn primary" (click)="startTrial()">ابدأ تجربة {{ trial.days }} يوم</button>
+        }
+      </div>
+    }
 
 
     <div class="card" style="max-width:720px;margin-top:16px">
@@ -94,6 +118,7 @@ import { backupAll, backupCounts, closeRestoreWindow, openRestoreWindow, restore
       @if (restoreResult()) { <div class="hint-box" style="margin-top:8px">{{ restoreResult() }}</div> }
     </div>
 
+    @if (!demo) {
     <div class="card" style="max-width:720px;margin-top:16px">
       <h3><i class="ic ic-flask"></i> بيانات تجريبية</h3>
       <p class="muted">
@@ -111,6 +136,7 @@ import { backupAll, backupCounts, closeRestoreWindow, openRestoreWindow, restore
         <button class="btn danger" [disabled]="busy() || total() === 0" (click)="clear()">مسح البيانات التجريبية</button>
       </div>
     </div>
+    }
   `,
 })
 export class Settings {
@@ -119,6 +145,9 @@ export class Settings {
   private data = inject(Data);
   private auth = inject(Auth);
   protected busy = signal(false);
+  protected demo = isDemoSession();
+  protected trial = inject(Trial);
+  protected admin = inject(Auth).isAdmin;
   protected count = computed(() => demoCount(this.data));
   protected total = computed(() => demoTotal(this.data));
   protected prog = signal<{ done: number; total: number } | null>(null);
@@ -245,6 +274,23 @@ export class Settings {
   }
 
   constructor() { void this.refreshDev(); }
+
+  /** المدير بيبدأ أو يجدّد التجربة من هنا: ١٤ يوم من النهاردة. */
+  async startTrial() {
+    const msg = this.trial.isTrial()
+      ? `تجديد التجربة بيبدأ ${this.trial.days} يوم من النهاردة. تكمل؟`
+      : `هيبدأ حساب تجربة ${this.trial.days} يوم من النهاردة. تكمل؟`;
+    if (!(await this.ui.confirm(msg, 'تجربة', true))) return;
+    try { await this.trial.start(); this.ui.toast('التجربة شغالة — الحساب اتظبط'); }
+    catch (e) { this.ui.error(e); }
+  }
+
+  /** إنهاء التجربة: الحساب بيكمل مدفوع من غير أي قفل. */
+  async endTrial() {
+    if (!(await this.ui.confirm('إنهاء التجربة بيحوّل الحساب لحساب مدفوع بدون أي قفل. تكمل؟', 'إنهاء التجربة', true))) return;
+    try { await this.trial.end(); this.ui.toast('التجربة اتلغت — الحساب مدفوع'); }
+    catch (e) { this.ui.error(e); }
+  }
   protected fields: Field[] = [
     { key: 'clinicName', label: 'اسم العيادة (يظهر في الروشتة والفاتورة)', required: true, full: true },
     { key: 'phone', label: 'هاتف العيادة', type: 'tel' }, { key: 'address', label: 'العنوان' },

@@ -6,7 +6,11 @@ import { AppForm, Modal, Ui, UiHost, type Field } from './ui';
 import { APP_ICON, APP_TITLE, NAV, PREFIX, ROLE_LABELS } from '../meta';
 import { Coll } from './store';
 import { icoClass } from './icons';
-import { Landing } from '../pages/landing';
+import { Welcome } from '../pages/welcome';
+import { TrialGate } from '../pages/trial-gate';
+import { Trial } from './trial';
+import { clearDemoSession, isDemoSession } from './demo';
+import { waLink } from './flags';
 import { startDeviceBackupTimer } from './device-backup';
 import { backupAll } from './export';
 
@@ -41,8 +45,8 @@ export const homeGuard: CanActivateFn = async () => {
           <button class="btn block" (click)="auth.logout()">تسجيل الخروج</button>
         } @else if (mode() === 'login') {
           <app-form [fields]="fields" submitLabel="دخول" [cancelable]="false" [busy]="busy()" (save)="login($event)" />
-          <button class="btn block" [disabled]="busy()" (click)="demoLogin()"><i class="ic ic-user"></i> دخول سريع كزائر (ديمو)</button>
-          <div class="small muted" style="margin-top:8px">للتجربة السريعة من غير حساب: الزائر بيشوف المواعيد والمرضى والروشتات والفواتير والتقارير في وضع العرض، وأي إضافة أو تعديل مرفوضة من السيرفر.</div>
+          <a class="btn block" href="#/demo"><i class="ic ic-monitor"></i> جرّب الديمو كامل (من غير حساب)</a>
+          <div class="small muted" style="margin-top:8px">الديمو بيفتح النظام ببيانات جاهزة وبصلاحية مدير، وتقدر تضيف وتعدّل وتمسح براحتك — كل حاجة فيه مؤقتة وبتتشال أول ما تقفل الصفحة.</div>
           <button class="link" (click)="mode.set('reset')">نسيت كلمة المرور؟</button>
         } @else {
           <p class="muted small" style="margin-bottom:10px">سنرسل رابط إعادة تعيين كلمة المرور إلى بريدك.</p>
@@ -75,17 +79,12 @@ export class LoginPage {
   /** لينك ?demo=1 من كارت المشروع: بيدخل بحساب العرض لوحده من غير كتابة، ويشيل الباراميتر من اللينك. */
   constructor() {
     if (new URLSearchParams(location.search).get('demo') === '1') {
-      try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* تجاهل */ }
-      void this.demoLogin();
+      try { history.replaceState(null, '', location.pathname + '#/demo'); } catch { /* تجاهل */ }
+      location.hash = '#/demo';
     }
   }
   /** دخول سريع بحساب العرض (ديمو) — دور «عرض تجريبي» للقراءة فقط، والقواعد على السيرفر بترفض أي تعديل. */
-  async demoLogin() {
-    this.busy.set(true); this.msg.set('');
-    try { await this.auth.login('demo@ehclinic.app', 'Demo2026!'); await this.router.navigateByUrl('/'); }
-    catch (e) { this.msg.set(authMessage(e)); this.isErr.set(true); }
-    this.busy.set(false);
-  }
+  async demoLogin() { location.hash = '#/demo'; }
   async reset(v: Record<string, any>) {
     this.busy.set(true);
     try { await this.auth.reset(v['email']); this.msg.set('تم إرسال رابط إعادة التعيين إذا كان البريد مسجلاً.'); this.isErr.set(false); }
@@ -96,7 +95,7 @@ export class LoginPage {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Modal, AppForm],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Modal, AppForm, TrialGate],
   template: `
     <div class="shell">
       <aside class="sidebar no-print" [class.open]="open()">
@@ -109,6 +108,23 @@ export class LoginPage {
       </aside>
       <div class="scrim" [class.show]="open()" (click)="open.set(false)"></div>
       <div class="main">
+        @if (demo) {
+          <div class="demo-bar no-print">
+            <span><b>وضع تجريبي (ديمو)</b> — كل اللي بتعمله هنا مش بيتحفظ، وبيتشال أول ما تقفل الصفحة.</span>
+            <a class="db-btn" href="#/welcome">عن النظام</a>
+            <button class="db-btn" (click)="exitDemo()">خروج من الديمو</button>
+          </div>
+        }
+        @if (!demo && trial.isTrial()) {
+          <div class="trial-bar no-print" [class.over]="trial.expired()">
+            @if (trial.expired()) {
+              <span><b>التجربة خلصت</b> — بياناتك محفوظة زي ما هي.</span>
+            } @else {
+              <span><b>تجربة</b> — فاضل {{ trial.daysLeft() }} يوم من أصل {{ trial.days }}.</span>
+            }
+            <a class="tb-btn" [href]="waContinue" target="_blank" rel="noopener">كمّل على واتساب</a>
+          </div>
+        }
         @if (!online()) { <div class="offline no-print">لا يوجد اتصال بالإنترنت. التغييرات ستُحفظ عند عودة الاتصال.</div> }
         <header class="topbar no-print">
           <button class="menu-btn" (click)="open.set(true)" aria-label="القائمة"><i class="ic ic-menu"></i></button>
@@ -116,7 +132,9 @@ export class LoginPage {
           <button class="btn sm tb-act" (click)="pw.set(true)" title="تغيير كلمة المرور" aria-label="تغيير كلمة المرور"><i class="ic ic-key"></i><span class="lbl">كلمة المرور</span></button>
           <button class="btn sm tb-act out" (click)="auth.logout()" title="تسجيل الخروج" aria-label="تسجيل الخروج"><i class="ic ic-logout"></i><span class="lbl">خروج</span></button>
         </header>
-        <main class="page"><router-outlet /></main>
+        <main class="page">
+          @if (trial.blocked()) { <app-trial-gate /> } @else { <router-outlet /> }
+        </main>
       </div>
     </div>
     @if (pw()) {
@@ -125,6 +143,15 @@ export class LoginPage {
       </app-modal>
     }
   `,
+  styles: [`
+    .demo-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;background:#241a4d;color:#f0ecff;font-size:12px;padding:7px 12px;line-height:1.6}
+    .demo-bar b{color:#fff}
+    .db-btn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);color:#fff;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;text-decoration:none;font-family:inherit}
+    .trial-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#f4f0ff;color:#3b2596;font-size:12px;padding:6px 12px;border-bottom:1px solid #c9b8ff}
+    .trial-bar.over{background:#fee2e2;color:#b91c1c;border-bottom-color:#fca5a5}
+    .tb-btn{background:#6b46e5;color:#fff;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;text-decoration:none}
+    .trial-bar.over .tb-btn{background:#b91c1c}
+  `],
 })
 export class Shell {
   protected auth = inject(Auth);
@@ -133,6 +160,11 @@ export class Shell {
   protected open = signal(false);
   protected pw = signal(false);
   protected online = signal(navigator.onLine);
+  /** وضع الديمو: شريط فوق + خروج بيرجّع للاندينج. */
+  protected demo = isDemoSession();
+  protected trial = inject(Trial);
+  protected waContinue = waLink('مرحبًا أحمد، عايز أكمّل نظام إدارة العيادة بعد التجربة.');
+  protected exitDemo() { clearDemoSession(); window.location.hash = '#/welcome'; }
   protected pageTitle = signal('');
   protected links = computed(() => NAV.filter((n) => this.auth.can(n.perm)));
   /** الأدوار المخصصة (زي دور العرض التجريبي) اسمها في clinicsys_roles، مش في القايمة الثابتة. */
@@ -160,6 +192,7 @@ export class Shell {
       return { json: JSON.stringify(f), rows: Object.values(f.collections).reduce((n, c) => n + c.length, 0) };
     };
     const devTimer = () => {
+      if (isDemoSession()) return;
       if (this.auth.state() !== 'in' || !this.auth.can('settings.edit')) return;
       startDeviceBackupTimer(devSource);
     };
@@ -181,10 +214,10 @@ export class Denied {}
 
 @Component({
   selector: 'app-root',
-  imports: [LoginPage, Shell, UiHost, Landing],
+  imports: [LoginPage, Shell, UiHost, Welcome],
   template: `
     @if (welcome()) {
-      <app-clinic-landing />
+      <app-welcome />
     } @else {
       @switch (auth.state()) {
         @case ('loading') { <div class="splash"><div class="spinner"></div></div> }

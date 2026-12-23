@@ -3,6 +3,7 @@ import {
   addDoc, collection, deleteDoc, doc, getDocs, onSnapshot, query, setDoc, updateDoc, where, type QueryConstraint, type Unsubscribe,
 } from 'firebase/firestore';
 import { db, fbAuth } from './firebase';
+import { demo, demoRows, persistDemo } from './demo';
 
 export interface Base { id: string; createdAt?: string; createdBy?: string; updatedAt?: string }
 
@@ -105,6 +106,12 @@ export class Coll<T extends Base> {
 
   start() {
     if (this.unsub) return;
+    // وضع الديمو: مفيش أي قائمة على السيرفر — السجلات بتيجي من الذاكرة بس.
+    if (demo.on) {
+      this.items.set(demoRows(this.name).map((x) => ({ ...x })));
+      this.loaded.set(true); this.error.set('');
+      return;
+    }
     if (this.perm && !Coll.can(this.perm)) { this.loaded.set(true); return; }
     const c = this.constraints();
     if (c === null) {
@@ -133,31 +140,57 @@ export class Coll<T extends Base> {
   ref(id: string) { return doc(db, this.name, id); }
 
   async add(data: Omit<T, 'id'> | Record<string, unknown>, id = this.newId()) {
+    if (demo.on) {
+      demoRows(this.name).push({ ...(data as object), id, createdAt: new Date().toISOString(), createdBy: 'demo' });
+      this.items.set(demoRows(this.name).map((x) => ({ ...x })));
+      persistDemo();
+      return id;
+    }
     await settle(setDoc(this.ref(id), { ...data, ...storeFields(), createdAt: new Date().toISOString(), createdBy: fbAuth.currentUser?.uid ?? '' }));
     this.log('create', id, { after: auditSnapshot(data as Record<string, unknown>) });
     return id;
   }
   async set(id: string, data: Record<string, unknown>) {
+    if (demo.on) { this.demoWrite(id, data, true); return; }
     const before = this.get(id) as Record<string, unknown> | undefined;
     await settle(setDoc(this.ref(id), { ...data, ...storeFields() }, { merge: true }));    this.log('update', id, changeSet(before, data));
   }
   async update(id: string, patch: Record<string, unknown>) {
+    if (demo.on) { this.demoWrite(id, patch, true); return; }
     const before = this.get(id) as Record<string, unknown> | undefined;
     await settle(updateDoc(this.ref(id), { ...patch, ...storeFields(), updatedAt: new Date().toISOString() }));    this.log('update', id, changeSet(before, patch));
   }
   async remove(id: string) {
+    if (demo.on) {
+      const rows = demoRows(this.name);
+      const i = rows.findIndex((x) => x.id === id);
+      if (i >= 0) rows.splice(i, 1);
+      this.items.set(rows.map((x) => ({ ...x })));
+      persistDemo();
+      return;
+    }
     const before = this.get(id) as Record<string, unknown> | undefined;
     await settle(deleteDoc(this.ref(id)));
     this.log('delete', id, { before: auditSnapshot(before) });
   }
+  /** كتابة في الديمو: بتعدّل السجل في الذاكرة وبس، والسجل مش بيتحفظ على السيرفر. */
+  private demoWrite(id: string, data: Record<string, unknown>, merge: boolean) {
+    const rows = demoRows(this.name);
+    const row = rows.find((x) => x.id === id);
+    if (row) Object.assign(row, merge ? data : { ...data, id });
+    else rows.push({ ...data, id } as any);
+    this.items.set(rows.map((x) => ({ ...x })));
+    persistDemo();
+  }
   /** سجل التغييرات: بيتكتب بعد نجاح العملية، وفشله ما يفشّلش العملية نفسها. */
   private log(action: string, id: string, details: Record<string, unknown> = {}) {
-    if (!whoami.id) return;
+    if (demo.on || !whoami.id) return;
     const audit = this.name.split('_')[0] + '_audit';
     void addDoc(collection(db, audit), { ...storeFields(), at: new Date().toISOString(), byId: whoami.id, byName: whoami.name, action, entity: this.name, entityId: id, details }).catch(() => undefined);
   }
   /** كل مستندات المجموعة مع بياناتها، بغض النظر عن نافذة التاريخ المحمّلة في الشاشة. */
   async allDocs(): Promise<{ id: string; data: any }[]> {
+    if (demo.on) return demoRows(this.name).map((x) => ({ id: x.id, data: { ...x } }));
     const c = this.constraints();
     if (c === null) return [];
     const snap = await getDocs(query(collection(db, this.name), ...c));
